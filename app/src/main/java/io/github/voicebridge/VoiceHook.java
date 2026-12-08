@@ -3,7 +3,6 @@ package io.github.voicebridge;
 import android.content.res.Resources;
 import android.inputmethodservice.InputMethodService;
 import android.provider.Settings;
-import android.text.TextUtils;
 import android.view.View;
 import android.view.inputmethod.InputMethodInfo;
 import android.view.inputmethod.InputMethodManager;
@@ -18,17 +17,16 @@ import de.robv.android.xposed.XposedHelpers;
 import de.robv.android.xposed.callbacks.XC_LoadPackage;
 
 public final class VoiceHook implements IXposedHookLoadPackage {
-    private static final String SAMSUNG = "com.samsung.android.honeyboard";
     private static final String MODULE = "io.github.voicebridge";
     private WeakReference<InputMethodService> service = new WeakReference<>(null);
     private XSharedPreferences preferences;
 
     @Override
     public void handleLoadPackage(XC_LoadPackage.LoadPackageParam loaded) {
-        if (!SAMSUNG.equals(loaded.packageName)) {
+        if (!BridgeConfig.SAMSUNG.equals(loaded.packageName)) {
             return;
         }
-        preferences = new XSharedPreferences(MODULE, "bridge");
+        preferences = new XSharedPreferences(MODULE, BridgeConfig.FILE);
         XposedHelpers.findAndHookMethod(InputMethodService.class, "onCreate", new XC_MethodHook() {
             @Override
             protected void afterHookedMethod(MethodHookParam param) {
@@ -62,24 +60,24 @@ public final class VoiceHook implements IXposedHookLoadPackage {
     private boolean switchForClick(InputMethodService current, View view) {
         preferences.reload();
         String resource = resourceName(view);
-        if (preferences.getBoolean("diagnostics", false) && resource.startsWith(SAMSUNG + ":")) {
+        if (preferences.getBoolean(BridgeConfig.DIAGNOSTICS, false) && resource.startsWith(BridgeConfig.SAMSUNG + ":")) {
             log("Click resource " + resource);
         }
-        String selector = preferences.getString("selector", "");
-        String target = preferences.getString("target", "");
-        if (selector.isEmpty() || target.isEmpty() ||
-                !(selector.equals(resource) || TextUtils.equals(selector, view.getContentDescription()))) {
+        String selector = preferences.getString(BridgeConfig.SELECTOR, "");
+        String target = preferences.getString(BridgeConfig.TARGET, "");
+        if (!BridgeConfig.canAttempt(preferences.getBoolean(BridgeConfig.ENABLED, true), target, selector)
+                || !BridgeConfig.matches(selector, resource, view.getContentDescription())) {
             return false;
         }
 
         String active = Settings.Secure.getString(current.getContentResolver(),
                 Settings.Secure.DEFAULT_INPUT_METHOD);
-        if (active == null || !active.startsWith(SAMSUNG + "/")) {
+        if (!BridgeConfig.isSamsungActive(active)) {
             return false;
         }
         InputMethodManager manager = current.getSystemService(InputMethodManager.class);
         for (InputMethodInfo info : manager.getEnabledInputMethodList()) {
-            if (target.equals(info.getId()) && !SAMSUNG.equals(info.getPackageName())) {
+            if (target.equals(info.getId()) && !BridgeConfig.SAMSUNG.equals(info.getPackageName())) {
                 current.switchInputMethod(target);
                 log("Switch requested for " + target);
                 return true;
