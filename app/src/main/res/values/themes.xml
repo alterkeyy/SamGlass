@@ -1,0 +1,12 @@
+<resources>
+    <style name="Theme.VoiceBridge" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/bridge_primary</item>
+        <item name="colorOnPrimary">@color/bridge_on_primary</item>
+        <item name="android:windowLightStatusBar">?attr/isLightTheme</item>
+        <item name="android:statusBarColor">?attr/colorSurface</item>
+        <item name="android:navigationBarColor">?attr/colorSurface</item>
+        <item name="android:windowLightNavigationBar">?attr/isLightTheme</item>
+    </style>
+    <color name="bridge_primary">#465D92</color>
+    <color name="bridge_on_primary">#FFFFFF</color>
+</resources>

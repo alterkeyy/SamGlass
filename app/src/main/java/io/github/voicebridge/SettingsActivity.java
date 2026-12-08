@@ -1,134 +1,299 @@
 package io.github.voicebridge;
 
-import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.text.InputType;
+import android.view.View;
 import android.view.inputmethod.InputMethodInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.ArrayAdapter;
-import android.widget.Button;
-import android.widget.CheckBox;
-import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.Spinner;
 import android.widget.TextView;
+
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.view.ViewCompat;
+
+import com.google.android.material.appbar.MaterialToolbar;
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.color.DynamicColors;
+import com.google.android.material.materialswitch.MaterialSwitch;
+import com.google.android.material.snackbar.Snackbar;
+import com.google.android.material.textfield.MaterialAutoCompleteTextView;
+import com.google.android.material.textfield.TextInputEditText;
+import com.google.android.material.textfield.TextInputLayout;
 
 import java.util.ArrayList;
 import java.util.List;
 
-public final class SettingsActivity extends Activity {
+public final class SettingsActivity extends AppCompatActivity {
     private SharedPreferences preferences;
     private boolean preferencesShared;
-    private Spinner targets;
-    private EditText selector;
-    private CheckBox diagnostics;
+    private LinearLayout screen;
+    private LinearLayout content;
+    private MaterialAutoCompleteTextView targetField;
+    private TextView targetDetails;
     private TextView status;
-    private final List<String> targetIds = new ArrayList<>();
+    private TextInputLayout selectorField;
+    private TextInputEditText selector;
+    private MaterialSwitch enabled;
+    private MaterialSwitch diagnostics;
+    private String selectedTarget;
+    private final List<InputMethodInfo> targets = new ArrayList<>();
 
     @Override
-    public void onCreate(Bundle state) {
+    protected void onCreate(Bundle state) {
         super.onCreate(state);
-        try {
-            preferences = getSharedPreferences("bridge", MODE_WORLD_READABLE);
-            preferencesShared = true;
-        } catch (SecurityException unavailable) {
-            preferences = getSharedPreferences("bridge", MODE_PRIVATE);
-        }
+        DynamicColors.applyToActivityIfAvailable(this);
+        openPreferences();
+        selectedTarget = state == null
+                ? preferences.getString(BridgeConfig.TARGET, "") : state.getString("target", "");
+        setContentView(createScreen());
 
-        ScrollView scroll = new ScrollView(this);
-        LinearLayout form = new LinearLayout(this);
-        form.setOrientation(LinearLayout.VERTICAL);
-        int padding = Math.round(20 * getResources().getDisplayMetrics().density);
-        form.setPadding(padding, padding, padding, padding);
-        scroll.addView(form);
-        setContentView(scroll);
+        LinearLayout overview = addCard("模块状态");
+        status = addText(overview, "", com.google.android.material.R.style.TextAppearance_Material3_BodyLarge);
+        ViewCompat.setAccessibilityLiveRegion(status, ViewCompat.ACCESSIBILITY_LIVE_REGION_POLITE);
+        enabled = addSwitch(overview, "接管三星语音按钮", preferences.getBoolean(BridgeConfig.ENABLED, true));
 
-        TextView title = label(form, "三星语音切换");
-        title.setTextSize(24);
-        label(form, "在系统设置中启用目标输入法后，返回这里选择。");
-        addButton(form, "打开系统输入法设置",
-                () -> startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)));
-        targets = new Spinner(this);
-        form.addView(targets);
+        LinearLayout routing = addCard("目标输入法");
+        TextInputLayout target = addField(routing, "选择已启用的输入法", "输入法的启用权限由 Android 管理。",
+                TextInputLayout.END_ICON_DROPDOWN_MENU);
+        targetField = new MaterialAutoCompleteTextView(target.getContext());
+        targetField.setId(View.generateViewId());
+        targetField.setInputType(InputType.TYPE_NULL);
+        target.addView(targetField);
+        targetField.setOnItemClickListener((parent, view, position, id) -> {
+            selectedTarget = targets.get(position).getId();
+            displayTarget();
+        });
+        targetDetails = addText(routing, "", com.google.android.material.R.style.TextAppearance_Material3_BodySmall);
+        targetDetails.setTextIsSelectable(true);
+        addButton(routing, "管理系统键盘", false, () -> {
+            try {
+                startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS));
+            } catch (ActivityNotFoundException missing) {
+                notifyUser("系统未提供键盘设置页面。");
+            }
+        });
 
-        label(form, "三星语音按钮的完整资源 ID 或无障碍描述");
-        selector = new EditText(this);
-        selector.setSingleLine(true);
-        selector.setHint("留空可先使用诊断模式");
-        selector.setText(preferences.getString("selector", ""));
-        form.addView(selector);
+        LinearLayout trigger = addCard("三星麦克风");
+        selectorField = addField(trigger, "按钮资源 ID 或无障碍描述",
+                "使用完整资源名称，或填入按钮的完整无障碍描述。", TextInputLayout.END_ICON_CLEAR_TEXT);
+        selector = new TextInputEditText(selectorField.getContext());
+        selector.setSingleLine();
+        selector.setText(state == null ? preferences.getString(BridgeConfig.SELECTOR, "")
+                : state.getString("selector", ""));
+        selectorField.addView(selector);
+        diagnostics = addSwitch(trigger, "记录按钮资源 ID", preferences.getBoolean(BridgeConfig.DIAGNOSTICS, false));
+        addText(trigger, "在 LSPosed 日志中查找 VoiceBridge；仅记录按钮资源名。",
+                com.google.android.material.R.style.TextAppearance_Material3_BodyMedium);
+        addButton(trigger, "保存设置", true, this::save);
+        addButton(trigger, "暂停接管", false, this::pause);
 
-        diagnostics = new CheckBox(this);
-        diagnostics.setText("记录三星按钮资源 ID 到 LSPosed 日志");
-        diagnostics.setChecked(preferences.getBoolean("diagnostics", false));
-        form.addView(diagnostics);
-
-        status = label(form, preferencesShared ? "" :
-                "模块配置目录无法共享。请在 LSPosed 启用模块后重开此应用。");
-        addButton(form, "保存", this::save);
-        addButton(form, "打开系统输入法选择器",
+        LinearLayout verify = addCard("听写试用");
+        TextInputLayout test = addField(verify, "试写区", "打开键盘后，点击语音按钮并说一句话。",
+                TextInputLayout.END_ICON_CLEAR_TEXT);
+        TextInputEditText sample = new TextInputEditText(test.getContext());
+        sample.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        sample.setMinLines(2);
+        sample.setSaveEnabled(false);
+        test.addView(sample);
+        addButton(verify, "打开系统输入法选择器", false,
                 () -> getSystemService(InputMethodManager.class).showInputMethodPicker());
 
-        label(form, "试写区");
-        EditText sample = new EditText(this);
-        sample.setHint("点这里打开键盘，测试语音上屏");
-        form.addView(sample);
+        if (state != null) {
+            enabled.setChecked(state.getBoolean("enabled"));
+            diagnostics.setChecked(state.getBoolean("diagnostics"));
+        }
+        displayStatus();
+    }
+
+    @SuppressWarnings("deprecation")
+    private void openPreferences() {
+        try {
+            preferences = getSharedPreferences(BridgeConfig.FILE, MODE_WORLD_READABLE);
+            preferencesShared = true;
+        } catch (SecurityException unavailable) {
+            preferences = getSharedPreferences(BridgeConfig.FILE, MODE_PRIVATE);
+        }
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        int previous = targets.getSelectedItemPosition();
-        String selected = previous >= 0 && previous < targetIds.size()
-                ? targetIds.get(previous) : preferences.getString("target", "");
-        targetIds.clear();
-        targetIds.add("");
         List<String> labels = new ArrayList<>();
-        labels.add("请选择目标输入法");
-        for (InputMethodInfo info : getSystemService(InputMethodManager.class)
-                .getEnabledInputMethodList()) {
-            if (!"com.samsung.android.honeyboard".equals(info.getPackageName())) {
-                targetIds.add(info.getId());
-                labels.add(info.loadLabel(getPackageManager()) + " · " + info.getId());
+        targets.clear();
+        for (InputMethodInfo info : getSystemService(InputMethodManager.class).getEnabledInputMethodList()) {
+            if (!BridgeConfig.SAMSUNG.equals(info.getPackageName())) {
+                targets.add(info);
+                labels.add(info.loadLabel(getPackageManager()).toString());
             }
         }
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(this,
-                android.R.layout.simple_spinner_item, labels);
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        targets.setAdapter(adapter);
-        targets.setSelection(Math.max(0, targetIds.indexOf(selected)));
+        targetField.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_dropdown_item_1line, labels));
+        displayTarget();
+        displayStatus();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle state) {
+        state.putString("target", selectedTarget);
+        state.putString("selector", selector.getText().toString());
+        state.putBoolean("enabled", enabled.isChecked());
+        state.putBoolean("diagnostics", diagnostics.isChecked());
+        super.onSaveInstanceState(state);
+    }
+
+    private InputMethodInfo findTarget(String id) {
+        for (InputMethodInfo info : targets) {
+            if (info.getId().equals(id)) {
+                return info;
+            }
+        }
+        return null;
+    }
+
+    private void displayTarget() {
+        InputMethodInfo info = findTarget(selectedTarget);
+        targetField.setText(info == null ? "" : info.loadLabel(getPackageManager()), false);
+        if (info != null) {
+            targetDetails.setText(info.getId());
+        } else if (targets.isEmpty()) {
+            targetDetails.setText("暂无可用目标，请先到系统设置中启用其他键盘。");
+        } else if (!selectedTarget.isEmpty()) {
+            targetDetails.setText("之前选择的键盘当前不可用。");
+        } else {
+            targetDetails.setText("");
+        }
+        targetDetails.setVisibility(targetDetails.length() == 0 ? View.GONE : View.VISIBLE);
+    }
+
+    private void displayStatus() {
+        String storedTarget = preferences.getString(BridgeConfig.TARGET, "");
+        if (!preferencesShared) {
+            status.setText("配置尚未连接 LSPosed。启用模块、勾选三星键盘作用域，然后重开此应用。");
+        } else if (!preferences.getBoolean(BridgeConfig.ENABLED, true)) {
+            status.setText("已暂停接管。三星继续使用自身的语音功能。");
+        } else if (!BridgeConfig.canAttempt(true, storedTarget, preferences.getString(BridgeConfig.SELECTOR, ""))
+                || findTarget(storedTarget) == null) {
+            status.setText("待配置。选择目标输入法并填写三星麦克风按钮匹配方式。");
+        } else {
+            status.setText("切换配置已保存。可在试写区检查三星语音入口。");
+        }
     }
 
     private void save() {
-        int selection = targets.getSelectedItemPosition();
-        String target = selection >= 0 && selection < targetIds.size()
-                ? targetIds.get(selection) : "";
-        boolean saved = preferences.edit().putString("target", target)
-                .putString("selector", selector.getText().toString().trim())
-                .putBoolean("diagnostics", diagnostics.isChecked()).commit();
-        if (!saved) {
-            status.setText("保存失败，请重试。");
-        } else if (!preferencesShared) {
-            status.setText("已保存到应用。启用 LSPosed 模块后重开应用并再次保存。");
+        String match = selector.getText().toString().trim();
+        selectorField.setError(null);
+        if (!BridgeConfig.validSelector(match)) {
+            selectorField.setError("请输入完整的资源名称或无障碍描述。");
+            return;
+        }
+        if (preferences.edit().putString(BridgeConfig.TARGET, selectedTarget)
+                .putString(BridgeConfig.SELECTOR, match)
+                .putBoolean(BridgeConfig.ENABLED, enabled.isChecked())
+                .putBoolean(BridgeConfig.DIAGNOSTICS, diagnostics.isChecked()).commit()) {
+            displayStatus();
+            notifyUser(preferencesShared ? "设置已保存。" : "设置已保存。启用 LSPosed 模块后请重开应用并再次保存。");
         } else {
-            status.setText("已保存。留空任一项时，三星语音入口保持原有行为。");
+            notifyUser("保存失败，请重试。");
         }
     }
 
-    private static TextView label(LinearLayout form, String content) {
-        TextView view = new TextView(form.getContext());
-        view.setText(content);
-        form.addView(view);
+    private void pause() {
+        if (preferences.edit().putBoolean(BridgeConfig.ENABLED, false).commit()) {
+            enabled.setChecked(false);
+            displayStatus();
+            notifyUser("接管已暂停。");
+        } else {
+            notifyUser("暂停失败，请重试。");
+        }
+    }
+
+    private View createScreen() {
+        screen = new LinearLayout(this);
+        screen.setOrientation(LinearLayout.VERTICAL);
+        MaterialToolbar toolbar = new MaterialToolbar(this);
+        toolbar.setTitle("三星语音切换");
+        screen.addView(toolbar, new LinearLayout.LayoutParams(-1, dp(64)));
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        screen.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(16), dp(8), dp(16), dp(24));
+        content.setFocusableInTouchMode(true);
+        scroll.addView(content);
+        return screen;
+    }
+
+    private LinearLayout addCard(String heading) {
+        MaterialCardView card = new MaterialCardView(this, null,
+                com.google.android.material.R.attr.materialCardViewOutlinedStyle);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.bottomMargin = dp(12);
+        content.addView(card, params);
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(dp(16), dp(12), dp(16), dp(12));
+        card.addView(body);
+        TextView title = addText(body, heading, com.google.android.material.R.style.TextAppearance_Material3_TitleMedium);
+        ViewCompat.setAccessibilityHeading(title, true);
+        return body;
+    }
+
+    private TextView addText(LinearLayout parent, String text, int appearance) {
+        TextView view = new TextView(this);
+        view.setTextAppearance(appearance);
+        view.setText(text);
+        addSpaced(parent, view);
         return view;
     }
 
-    private void addButton(LinearLayout form, String title, Runnable action) {
-        Button button = new Button(this);
+    private MaterialSwitch addSwitch(LinearLayout parent, String label, boolean checked) {
+        MaterialSwitch control = new MaterialSwitch(this);
+        control.setMinHeight(dp(48));
+        control.setText(label);
+        control.setChecked(checked);
+        addSpaced(parent, control);
+        return control;
+    }
+
+    private void addButton(LinearLayout parent, String title, boolean primary, Runnable action) {
+        MaterialButton button = new MaterialButton(this, null, primary
+                ? com.google.android.material.R.attr.materialButtonStyle
+                : com.google.android.material.R.attr.materialButtonOutlinedStyle);
         button.setText(title);
+        button.setMinHeight(dp(48));
         button.setOnClickListener(view -> action.run());
-        form.addView(button);
+        addSpaced(parent, button);
+    }
+
+    private TextInputLayout addField(LinearLayout parent, String hint, String help, int mode) {
+        TextInputLayout field = new TextInputLayout(this, null,
+                com.google.android.material.R.attr.textInputOutlinedStyle);
+        field.setHint(hint);
+        field.setHelperText(help);
+        field.setEndIconMode(mode);
+        addSpaced(parent, field);
+        return field;
+    }
+
+    private void addSpaced(LinearLayout parent, View view) {
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.topMargin = dp(6);
+        parent.addView(view, params);
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    private void notifyUser(String message) {
+        Snackbar.make(screen, message, Snackbar.LENGTH_LONG).show();
     }
 }

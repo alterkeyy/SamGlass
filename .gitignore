@@ -1,2 +1,5 @@
 /app/build/
+/.gradle/
+/local.properties
+/build/
 /.toolchain/
