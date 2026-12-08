@@ -1,10 +1,10 @@
 package io.github.voicebridge;
 
-import android.content.res.Resources;
 import android.inputmethodservice.InputMethodService;
 import android.provider.Settings;
 import android.view.View;
 import android.view.inputmethod.InputMethodInfo;
+import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 
 import java.lang.ref.WeakReference;
@@ -23,10 +23,14 @@ public final class VoiceHook implements IXposedHookLoadPackage {
 
     @Override
     public void handleLoadPackage(XC_LoadPackage.LoadPackageParam loaded) {
-        if (!BridgeConfig.SAMSUNG.equals(loaded.packageName)) {
+        if (!loaded.isFirstApplication) {
             return;
         }
         preferences = new XSharedPreferences(MODULE, BridgeConfig.FILE);
+        if (!BridgeConfig.SAMSUNG.equals(loaded.packageName)) {
+            installTargetHook(loaded.packageName);
+            return;
+        }
         XposedHelpers.findAndHookMethod(InputMethodService.class, "onCreate", new XC_MethodHook() {
             @Override
             protected void afterHookedMethod(MethodHookParam param) {
@@ -57,9 +61,26 @@ public final class VoiceHook implements IXposedHookLoadPackage {
         XposedHelpers.findAndHookMethod(View.class, "callOnClick", click);
     }
 
+    private void installTargetHook(String packageName) {
+        XposedHelpers.findAndHookMethod(InputMethodService.class, "onStartInputView",
+                EditorInfo.class, boolean.class, new XC_MethodHook() {
+            @Override
+            protected void afterHookedMethod(MethodHookParam param) {
+                preferences.reload();
+                String target = preferences.getString(BridgeConfig.TARGET, "");
+                String mic = preferences.getString(BridgeConfig.TARGET_MIC, "");
+                if (!mic.isEmpty() && packageName.equals(BridgeConfig.imePackage(target))
+                        && preferences.getBoolean(BridgeConfig.ENABLED, true)) {
+                    TargetDictation.startWhenReady((InputMethodService) param.thisObject,
+                            mic, (EditorInfo) param.args[0]);
+                }
+            }
+        });
+    }
+
     private boolean switchForClick(InputMethodService current, View view) {
         preferences.reload();
-        String resource = resourceName(view);
+        String resource = TargetDictation.resourceName(view);
         if (preferences.getBoolean(BridgeConfig.DIAGNOSTICS, false) && resource.startsWith(BridgeConfig.SAMSUNG + ":")) {
             log("Click resource " + resource);
         }
@@ -83,6 +104,9 @@ public final class VoiceHook implements IXposedHookLoadPackage {
         }
         for (InputMethodInfo info : manager.getEnabledInputMethodList()) {
             if (target.equals(info.getId()) && !BridgeConfig.SAMSUNG.equals(info.getPackageName())) {
+                if (!preferences.getString(BridgeConfig.TARGET_MIC, "").isEmpty()) {
+                    TargetDictation.arm(current);
+                }
                 current.switchInputMethod(target);
                 log("Switch requested for " + target);
                 return true;
@@ -90,17 +114,6 @@ public final class VoiceHook implements IXposedHookLoadPackage {
         }
         log("Selected input method is no longer enabled");
         return false;
-    }
-
-    private static String resourceName(View view) {
-        if (view.getId() != View.NO_ID) {
-            try {
-                return view.getResources().getResourceName(view.getId());
-            } catch (Resources.NotFoundException ignored) {
-                // Views can have IDs assigned at runtime.
-            }
-        }
-        return "";
     }
 
     private static void log(String message) {

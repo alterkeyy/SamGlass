@@ -42,6 +42,7 @@ public final class SettingsActivity extends AppCompatActivity {
     private TextView status;
     private TextInputLayout selectorField;
     private TextInputEditText selector;
+    private TextInputEditText targetMic;
     private MaterialSwitch enabled;
     private MaterialSwitch diagnostics;
     private String selectedTarget;
@@ -69,7 +70,11 @@ public final class SettingsActivity extends AppCompatActivity {
         targetField.setInputType(InputType.TYPE_NULL);
         target.addView(targetField);
         targetField.setOnItemClickListener((parent, view, position, id) -> {
-            selectedTarget = position == 0 ? BridgeConfig.PICKER : targets.get(position - 1).getId();
+            String choice = position == 0 ? BridgeConfig.PICKER : targets.get(position - 1).getId();
+            if (!selectedTarget.equals(choice)) {
+                selectedTarget = choice;
+                targetMic.setText("");
+            }
             displayTarget();
         });
         targetDetails = addText(routing, "", com.google.android.material.R.style.TextAppearance_Material3_BodySmall);
@@ -95,6 +100,17 @@ public final class SettingsActivity extends AppCompatActivity {
                 com.google.android.material.R.style.TextAppearance_Material3_BodyMedium);
         addButton(trigger, "保存设置", true, this::save);
         addButton(trigger, "暂停接管", false, this::pause);
+
+        LinearLayout automation = addCard("自动开始听写");
+        TextInputLayout micField = addField(automation, "目标键盘麦克风按钮",
+                "可选。填写完整资源 ID 或无障碍描述，并把目标键盘加入 LSPosed 作用域。",
+                TextInputLayout.END_ICON_CLEAR_TEXT);
+        targetMic = new TextInputEditText(micField.getContext());
+        targetMic.setSingleLine();
+        targetMic.setText(state == null ? preferences.getString(BridgeConfig.TARGET_MIC, "")
+                : state.getString("targetMic", ""));
+        micField.addView(targetMic);
+        addButton(automation, "保存自动听写设置", false, this::save);
 
         LinearLayout verify = addCard("听写试用");
         TextInputLayout test = addField(verify, "试写区", "打开键盘后，点击语音按钮并说一句话。",
@@ -145,6 +161,7 @@ public final class SettingsActivity extends AppCompatActivity {
     protected void onSaveInstanceState(Bundle state) {
         state.putString("target", selectedTarget);
         state.putString("selector", selector.getText().toString());
+        state.putString("targetMic", targetMic.getText().toString());
         state.putBoolean("enabled", enabled.isChecked());
         state.putBoolean("diagnostics", diagnostics.isChecked());
         super.onSaveInstanceState(state);
@@ -203,6 +220,8 @@ public final class SettingsActivity extends AppCompatActivity {
         }
         if (preferences.edit().putString(BridgeConfig.TARGET, selectedTarget)
                 .putString(BridgeConfig.SELECTOR, match)
+                .putString(BridgeConfig.TARGET_MIC, BridgeConfig.imePackage(selectedTarget).isEmpty()
+                        ? "" : targetMic.getText().toString().trim())
                 .putBoolean(BridgeConfig.ENABLED, enabled.isChecked())
                 .putBoolean(BridgeConfig.DIAGNOSTICS, diagnostics.isChecked()).commit()) {
             displayStatus();

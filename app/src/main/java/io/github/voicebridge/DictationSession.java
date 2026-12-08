@@ -1,0 +1,23 @@
+package io.github.voicebridge;
+
+/** One explicitly requested keyboard transition, valid briefly and usable once. */
+final class DictationSession {
+    static final long LIFETIME_MS = 4_000;
+    private String ime = "";
+    private String editor = "";
+    private long expiresAt;
+
+    synchronized void arm(String ime, String editor, long now) {
+        this.ime = ime;
+        this.editor = editor;
+        expiresAt = now + LIFETIME_MS;
+    }
+
+    synchronized boolean consume(String activeIme, String currentEditor, long now) {
+        if (expiresAt <= now || !ime.equals(activeIme) || !editor.equals(currentEditor)) {
+            return false;
+        }
+        expiresAt = 0;
+        return true;
+    }
+}

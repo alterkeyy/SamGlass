@@ -5,6 +5,7 @@ final class BridgeConfig {
     static final String PICKER = "@picker";
     static final String FILE = "bridge";
     static final String TARGET = "target";
+    static final String TARGET_MIC = "target_mic";
     static final String SELECTOR = "selector";
     static final String ENABLED = "enabled";
     static final String DIAGNOSTICS = "diagnostics";
@@ -22,10 +23,15 @@ final class BridgeConfig {
     }
 
     static boolean matches(String selector, String resource, CharSequence description) {
-        if (selector.startsWith(SAMSUNG + ":id/")) {
+        if (selector.contains(":id/")) {
             return selector.equals(resource);
         }
         return !selector.isEmpty() && description != null && selector.contentEquals(description);
+    }
+
+    static String imePackage(String id) {
+        int separator = id.indexOf('/');
+        return separator > 0 ? id.substring(0, separator) : "";
     }
 
     static boolean isSamsungActive(String active) {
