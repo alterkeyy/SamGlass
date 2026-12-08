@@ -1,0 +1,20 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="io.github.voicebridge" android:versionCode="1" android:versionName="0.1.0">
+    <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="34"/>
+    <queries>
+        <intent><action android:name="android.view.InputMethod"/></intent>
+    </queries>
+    <application android:label="三星语音切换" android:allowBackup="false"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <meta-data android:name="xposedmodule" android:value="true"/>
+        <meta-data android:name="xposeddescription" android:value="从三星键盘的语音按钮切换到已启用的输入法"/>
+        <meta-data android:name="xposedminversion" android:value="93"/>
+        <activity android:name=".SettingsActivity" android:exported="true"
+            android:windowSoftInputMode="adjustResize|stateAlwaysHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
