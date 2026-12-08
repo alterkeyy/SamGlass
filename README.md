@@ -1,11 +1,14 @@
 # 三星语音切换
 
-Android / LSPosed 最小原型 v0.1.0。目标是在三星键盘的麦克风按钮上发起输入法切换，然后用目标键盘自己的语音按钮听写。目标键盘通过 Android 的当前输入会话提交识别文字。听写完成后用系统输入法切换器回到三星。
+Android / LSPosed v0.2.0。从三星键盘麦克风打开目标输入法，由目标键盘自己录音、识别并向当前文本框提交文字。支持固定目标和每次打开系统输入法选择器。为特定目标配置麦克风按钮后，可试用自动开始听写。听写完成后用系统输入法切换器回到三星。
 
 ## 当前功能
 
+- 使用 Google Material Components 的 Material 3 主题和控件，支持跟随系统深色主题及受支持设备的动态颜色。
+- 设置界面提供配置状态、当前目标服务 ID、快速暂停、日志开关和独立试写区。
+
 - 设置页列出系统已启用的输入法，并显示其服务 ID。ChatFly、豆包等能否成为候选，以当前安装版本是否提供并已启用 Android 输入法服务为准。
-- LSPosed 仅作用于三星键盘 `com.samsung.android.honeyboard`。每次点击检查按钮匹配、当前输入法和目标启用状态，使用三星输入法服务的 `switchInputMethod` 请求切换。
+- LSPosed 默认建议作用域为三星键盘 `com.samsung.android.honeyboard`。每次点击检查按钮匹配、当前输入法和目标启用状态，使用三星输入法服务的 `switchInputMethod` 请求切换。
 - 三星语音按钮可按完整 View 资源名或无障碍描述精确配置。诊断日志可选，记录三星 View 的资源名及切换请求，不记录输入内容。
 - 模块没有网络、录音、无障碍服务或剪贴板相关权限。麦克风访问及听写由目标输入法按自己的权限和设置处理。
 
@@ -17,6 +20,16 @@ Android / LSPosed 最小原型 v0.1.0。目标是在三星键盘的麦克风按�
 4. 在 LSPosed 模块日志中查找 `VoiceBridge: Samsung input method created` 和点击时出现的 `VoiceBridge: Click resource …`。如能确定语音按钮的完整资源名，复制该资源名到按钮字段。若按钮没有独立 ID，可通过 UI 检查工具确认其 `content-desc`，填写与当前界面语言完全一致的描述。避免使用其他按钮也共享的资源名或描述。
 5. 保存配置，在同一文本框中点击三星麦克风。确认键盘切到目标输入法，再点击目标键盘的麦克风并读一句话。确认文字进入原文本框，再通过系统选择器切回三星。配置完成后可关闭诊断。
 6. 验证回退。把按钮字段清空并保存，确认三星原语音动作恢复。彻底停用时，在 LSPosed 取消勾选模块并重启三星键盘。
+
+## 试用自动开始听写
+
+1. 先完成手动切换与上屏验收，固定选择一个目标键盘。
+2. 在 LSPosed 中为本模块额外勾选该目标输入法。按 LSPosed 提示重启，或停止并重新唤起目标键盘。
+3. 在目标键盘打开时，用设备的 UI 检查工具确认其麦克风的唯一资源 ID 或完整无障碍描述，填写到「自动开始听写」并保存。改变目标时需要重新配置。
+4. 点三星麦克风，观察目标键盘是否自动开始录音。目标键盘须在新会话显示可点击的 Android View。若厂商自绘、处理方式不同、控件还未出现或 LSPosed 未加载，直接使用目标键盘麦克风即可。
+5. 验收误触。用系统选择器手动切到目标键盘时不会产生自动启动请求。再次用三星入口切换时，同一请求最多触发一次。清空目标按钮配置即可关闭自动启动。
+
+自动启动请求在当前三星输入法发起切换时创建，四秒内只能由配置的目标输入法在相同编辑应用中领取一次。模块只读按钮资源名和描述，不读取录音或编辑区文字。
 
 ## 故障定位
 
@@ -30,19 +43,27 @@ Android / LSPosed 最小原型 v0.1.0。目标是在三星键盘的麦克风按�
 
 ## 构建
 
-需要 Linux、JDK 17 或以上、Android SDK Platform 35、Build Tools 35.0.0 和 `zip`。可选 Platform Tools 用于手机安装。构建脚本使用 javac、D8、AAPT2、zipalign 与 apksigner。Xposed API 82 仅在编译时使用，APK 由 LSPosed 提供运行时接口。
-
-安装 [Android SDK Command-Line Tools](https://developer.android.com/studio#command-tools) 后执行：
+需要 JDK 17 或以上、Android SDK Platform 35 和 Build Tools 35.0.0。命令如下：
 
 ```bash
-export ANDROID_SDK_ROOT=/path/to/android-sdk
-"$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses
-"$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" \
+export ANDROID_HOME=/path/to/android-sdk
+"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
+"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
   "platforms;android-35" "build-tools;35.0.0" "platform-tools"
 ./build.sh
 ```
 
-APK 位于 `app/build/outputs/apk/debug/voicebridge-debug.apk`。首次构建会下载公开的 Xposed 编译接口，也可以通过 `XPOSED_API_JAR` 指向已有的 API 82 JAR。脚本会生成并复用本地调试签名。如果重新构建时使用了不同签名，Android 会拒绝覆盖安装旧版。可用 `adb install -r app/build/outputs/apk/debug/voicebridge-debug.apk` 安装同签名版本。
+`build.sh` 依次请求 APK、单元测试和 Android Lint。Gradle Wrapper 固定为 8.11.1。首次运行需要获取 Android Gradle Plugin、Material Components 和 Xposed 编译接口。Xposed API 仅用于编译，运行时由 LSPosed 提供。
+
+APK 位于 `app/build/outputs/apk/debug/app-debug.apk`。本次交付使用原型的调试签名，可以覆盖此前从本对话下载的 v0.1.0。源码包没有签名私钥，独立构建使用你环境的调试密钥。证书不同的 APK 不能覆盖安装。
+
+```bash
+./gradlew :app:testDebugUnitTest :app:lintDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+git log --oneline
+```
+
+测试报告位于 `app/build/reports/tests/testDebugUnitTest/index.html` 与 `app/build/reports/lint-results-debug.html`。
 
 ## GitHub 调研
 
@@ -55,4 +76,4 @@ APK 位于 `app/build/outputs/apk/debug/voicebridge-debug.apk`。首次构建会
 
 ## 验证范围
 
-云端可验证 APK 编译、签名与安装包结构。One UI 8.5 的真实麦克风 View、ChatFly 和豆包服务可用性，以及端到端语音上屏需要按上面的手机验收步骤验证。自动开始录音和自动切回属于后续适配，每个目标输入法需要分别确认其录音开始、完成和取消入口。
+云端验证编译、APK 签名、Android Lint 和单元测试。单元测试覆盖精确按钮匹配、配置缺失及暂停回退、自动启动会话的有效期、一次性领取和编辑应用匹配。One UI 8.5 的真实麦克风 View、ChatFly 和豆包服务可用性，以及上屏与自动启动需要手机验收。切回三星仍由用户通过系统选择器完成。
