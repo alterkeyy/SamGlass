@@ -2,6 +2,7 @@ package io.github.voicebridge;
 
 final class BridgeConfig {
     static final String SAMSUNG = "com.samsung.android.honeyboard";
+    static final String PICKER = "@picker";
     static final String FILE = "bridge";
     static final String TARGET = "target";
     static final String SELECTOR = "selector";

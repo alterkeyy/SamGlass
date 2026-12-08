@@ -31,6 +31,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class SettingsActivity extends AppCompatActivity {
+    private static final String PICKER_LABEL = "每次使用系统选择器";
+
     private SharedPreferences preferences;
     private boolean preferencesShared;
     private LinearLayout screen;
@@ -67,7 +69,7 @@ public final class SettingsActivity extends AppCompatActivity {
         targetField.setInputType(InputType.TYPE_NULL);
         target.addView(targetField);
         targetField.setOnItemClickListener((parent, view, position, id) -> {
-            selectedTarget = targets.get(position).getId();
+            selectedTarget = position == 0 ? BridgeConfig.PICKER : targets.get(position - 1).getId();
             displayTarget();
         });
         targetDetails = addText(routing, "", com.google.android.material.R.style.TextAppearance_Material3_BodySmall);
@@ -126,6 +128,7 @@ public final class SettingsActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         List<String> labels = new ArrayList<>();
+        labels.add(PICKER_LABEL);
         targets.clear();
         for (InputMethodInfo info : getSystemService(InputMethodManager.class).getEnabledInputMethodList()) {
             if (!BridgeConfig.SAMSUNG.equals(info.getPackageName())) {
@@ -158,14 +161,20 @@ public final class SettingsActivity extends AppCompatActivity {
 
     private void displayTarget() {
         InputMethodInfo info = findTarget(selectedTarget);
-        targetField.setText(info == null ? "" : info.loadLabel(getPackageManager()), false);
-        if (info != null) {
+        if (BridgeConfig.PICKER.equals(selectedTarget)) {
+            targetField.setText(PICKER_LABEL, false);
+            targetDetails.setText("点三星麦克风时可临时选择键盘。");
+        } else if (info != null) {
+            targetField.setText(info.loadLabel(getPackageManager()), false);
             targetDetails.setText(info.getId());
         } else if (targets.isEmpty()) {
+            targetField.setText("", false);
             targetDetails.setText("暂无可用目标，请先到系统设置中启用其他键盘。");
         } else if (!selectedTarget.isEmpty()) {
+            targetField.setText("", false);
             targetDetails.setText("之前选择的键盘当前不可用。");
         } else {
+            targetField.setText("", false);
             targetDetails.setText("");
         }
         targetDetails.setVisibility(targetDetails.length() == 0 ? View.GONE : View.VISIBLE);
@@ -178,7 +187,7 @@ public final class SettingsActivity extends AppCompatActivity {
         } else if (!preferences.getBoolean(BridgeConfig.ENABLED, true)) {
             status.setText("已暂停接管。三星继续使用自身的语音功能。");
         } else if (!BridgeConfig.canAttempt(true, storedTarget, preferences.getString(BridgeConfig.SELECTOR, ""))
-                || findTarget(storedTarget) == null) {
+                || (!BridgeConfig.PICKER.equals(storedTarget) && findTarget(storedTarget) == null)) {
             status.setText("待配置。选择目标输入法并填写三星麦克风按钮匹配方式。");
         } else {
             status.setText("切换配置已保存。可在试写区检查三星语音入口。");

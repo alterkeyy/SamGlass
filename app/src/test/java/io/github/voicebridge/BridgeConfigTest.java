@@ -26,6 +26,7 @@ public final class BridgeConfigTest {
     @Test
     public void routesOnlyWhenEnabledAndConfigured() {
         assertTrue(BridgeConfig.canAttempt(true, TARGET, MIC));
+        assertTrue(BridgeConfig.canAttempt(true, BridgeConfig.PICKER, MIC));
         assertFalse(BridgeConfig.canAttempt(false, TARGET, MIC));
         assertFalse(BridgeConfig.canAttempt(true, "", MIC));
         assertFalse(BridgeConfig.canAttempt(true, TARGET, ""));

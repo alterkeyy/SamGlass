@@ -76,6 +76,11 @@ public final class VoiceHook implements IXposedHookLoadPackage {
             return false;
         }
         InputMethodManager manager = current.getSystemService(InputMethodManager.class);
+        if (BridgeConfig.PICKER.equals(target)) {
+            manager.showInputMethodPicker();
+            log("Opened the system IME picker");
+            return true;
+        }
         for (InputMethodInfo info : manager.getEnabledInputMethodList()) {
             if (target.equals(info.getId()) && !BridgeConfig.SAMSUNG.equals(info.getPackageName())) {
                 current.switchInputMethod(target);
