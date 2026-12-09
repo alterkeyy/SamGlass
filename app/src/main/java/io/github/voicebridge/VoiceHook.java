@@ -69,8 +69,9 @@ public final class VoiceHook implements IXposedHookLoadPackage {
                 preferences.reload();
                 String target = preferences.getString(BridgeConfig.TARGET, "");
                 String mic = preferences.getString(BridgeConfig.TARGET_MIC, "");
-                if (!mic.isEmpty() && packageName.equals(BridgeConfig.imePackage(target))
-                        && preferences.getBoolean(BridgeConfig.ENABLED, true)) {
+                if (packageName.equals(BridgeConfig.imePackage(target))
+                        && BridgeConfig.canAutoStart(preferences.getBoolean(BridgeConfig.ENABLED, true),
+                            preferences.getBoolean(BridgeConfig.PREVIEW_AUTO_START, false), target, mic)) {
                     TargetDictation.startWhenReady((InputMethodService) param.thisObject,
                             mic, (EditorInfo) param.args[0]);
                 }
@@ -104,10 +105,19 @@ public final class VoiceHook implements IXposedHookLoadPackage {
         }
         for (InputMethodInfo info : manager.getEnabledInputMethodList()) {
             if (target.equals(info.getId()) && !BridgeConfig.SAMSUNG.equals(info.getPackageName())) {
-                if (!preferences.getString(BridgeConfig.TARGET_MIC, "").isEmpty()) {
+                boolean autoStart = BridgeConfig.canAutoStart(true,
+                        preferences.getBoolean(BridgeConfig.PREVIEW_AUTO_START, false), target,
+                        preferences.getString(BridgeConfig.TARGET_MIC, ""));
+                if (autoStart) {
+                    TargetDictation.cancel(current);
                     TargetDictation.arm(current);
                 }
-                current.switchInputMethod(target);
+                try {
+                    current.switchInputMethod(target);
+                } catch (RuntimeException failure) {
+                    if (autoStart) TargetDictation.cancel(current);
+                    throw failure;
+                }
                 log("Switch requested for " + target);
                 return true;
             }

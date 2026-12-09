@@ -13,11 +13,17 @@ final class DictationSession {
         expiresAt = now + LIFETIME_MS;
     }
 
+    synchronized void clear() {
+        ime = "";
+        editor = "";
+        expiresAt = 0;
+    }
+
     synchronized boolean consume(String activeIme, String currentEditor, long now) {
         if (expiresAt <= now || !ime.equals(activeIme) || !editor.equals(currentEditor)) {
             return false;
         }
-        expiresAt = 0;
+        clear();
         return true;
     }
 }

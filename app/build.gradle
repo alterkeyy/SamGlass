@@ -10,13 +10,35 @@ android {
         applicationId = 'io.github.voicebridge'
         minSdk = 28
         targetSdk = 34
-        versionCode = 2
-        versionName = '0.2.0'
+        versionCode = 3
+        versionName = '0.2.1'
     }
 
     def debugKey = rootProject.file('.toolchain/debug.keystore')
     if (debugKey.isFile()) {
         signingConfigs.debug.storeFile = debugKey
+    }
+
+    def releaseSigningNames = ['KEYSTORE_FILE_PATH', 'KEYSTORE_PASSWORD', 'KEY_ALIAS', 'KEY_PASSWORD']
+    def releaseSigningValues = releaseSigningNames.collectEntries { name -> [(name): System.getenv(name)] }
+    if (releaseSigningNames.every { name -> releaseSigningValues[name] }) {
+        def releaseKeystore = file(releaseSigningValues.KEYSTORE_FILE_PATH)
+        if (!releaseKeystore.isFile()) {
+            throw new GradleException('Release signing file is unavailable')
+        }
+        signingConfigs {
+            release {
+                storeFile = releaseKeystore
+                storePassword = releaseSigningValues.KEYSTORE_PASSWORD
+                keyAlias = releaseSigningValues.KEY_ALIAS
+                keyPassword = releaseSigningValues.KEY_PASSWORD
+            }
+        }
+        buildTypes {
+            release {
+                signingConfig = signingConfigs.release
+            }
+        }
     }
 
     compileOptions {

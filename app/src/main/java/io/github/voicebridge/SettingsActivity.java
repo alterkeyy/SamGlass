@@ -7,6 +7,7 @@ import android.os.Bundle;
 import android.provider.Settings;
 import android.text.InputType;
 import android.view.View;
+import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.ArrayAdapter;
@@ -45,6 +46,9 @@ public final class SettingsActivity extends AppCompatActivity {
     private TextInputEditText targetMic;
     private MaterialSwitch enabled;
     private MaterialSwitch diagnostics;
+    private MaterialSwitch previewAutoStart;
+    private TextInputEditText sample;
+    private boolean previewActive;
     private String selectedTarget;
     private final List<InputMethodInfo> targets = new ArrayList<>();
 
@@ -101,9 +105,12 @@ public final class SettingsActivity extends AppCompatActivity {
         addButton(trigger, "保存设置", true, this::save);
         addButton(trigger, "暂停接管", false, this::pause);
 
-        LinearLayout automation = addCard("自动开始听写");
+        LinearLayout automation = addCard("自动开始听写（实验）");
+        previewAutoStart = addSwitch(automation, "仅在下方试写区允许自动听写",
+                preferences.getBoolean(BridgeConfig.PREVIEW_AUTO_START, false));
         TextInputLayout micField = addField(automation, "目标键盘麦克风按钮",
-                "可选。填写完整资源 ID 或无障碍描述，并把目标键盘加入 LSPosed 作用域。",
+                "仅固定目标可用。填写完整资源 ID 或无障碍描述，并把目标键盘加入 LSPosed 作用域。"
+                        + "在其他应用中请手动点目标键盘的麦克风。",
                 TextInputLayout.END_ICON_CLEAR_TEXT);
         targetMic = new TextInputEditText(micField.getContext());
         targetMic.setSingleLine();
@@ -115,7 +122,10 @@ public final class SettingsActivity extends AppCompatActivity {
         LinearLayout verify = addCard("听写试用");
         TextInputLayout test = addField(verify, "试写区", "打开键盘后，点击语音按钮并说一句话。",
                 TextInputLayout.END_ICON_CLEAR_TEXT);
-        TextInputEditText sample = new TextInputEditText(test.getContext());
+        sample = new TextInputEditText(test.getContext());
+        sample.setId(View.generateViewId());
+        sample.setOnFocusChangeListener((view, focused) -> updatePreview(focused));
+        sample.setImeOptions(sample.getImeOptions() | EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
         sample.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         sample.setMinLines(2);
         sample.setSaveEnabled(false);
@@ -126,6 +136,7 @@ public final class SettingsActivity extends AppCompatActivity {
         if (state != null) {
             enabled.setChecked(state.getBoolean("enabled"));
             diagnostics.setChecked(state.getBoolean("diagnostics"));
+            previewAutoStart.setChecked(state.getBoolean("previewAutoStart"));
         }
         displayStatus();
     }
@@ -143,6 +154,11 @@ public final class SettingsActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        previewActive = true;
+        if (sample.hasFocus()) {
+            updatePreview(true);
+            getSystemService(InputMethodManager.class).restartInput(sample);
+        }
         List<String> labels = new ArrayList<>();
         labels.add(PICKER_LABEL);
         targets.clear();
@@ -158,12 +174,27 @@ public final class SettingsActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onPause() {
+        previewActive = false;
+        updatePreview(false);
+        super.onPause();
+    }
+
+    private void updatePreview(boolean focused) {
+        String option = previewActive && focused ? PreviewEditor.newOption() : null;
+        sample.setPrivateImeOptions(option);
+        DictationProvider.setPreviewEditor(PreviewEditor.key(getPackageName(), sample.getId(),
+                sample.getInputType(), option));
+    }
+
+    @Override
     protected void onSaveInstanceState(Bundle state) {
         state.putString("target", selectedTarget);
         state.putString("selector", selector.getText().toString());
         state.putString("targetMic", targetMic.getText().toString());
         state.putBoolean("enabled", enabled.isChecked());
         state.putBoolean("diagnostics", diagnostics.isChecked());
+        state.putBoolean("previewAutoStart", previewAutoStart.isChecked());
         super.onSaveInstanceState(state);
     }
 
@@ -218,12 +249,15 @@ public final class SettingsActivity extends AppCompatActivity {
             selectorField.setError("请输入完整的资源名称或无障碍描述。");
             return;
         }
+        DictationProvider.cancelPending();
         if (preferences.edit().putString(BridgeConfig.TARGET, selectedTarget)
                 .putString(BridgeConfig.SELECTOR, match)
                 .putString(BridgeConfig.TARGET_MIC, BridgeConfig.imePackage(selectedTarget).isEmpty()
                         ? "" : targetMic.getText().toString().trim())
+                .putBoolean(BridgeConfig.PREVIEW_AUTO_START, previewAutoStart.isChecked())
                 .putBoolean(BridgeConfig.ENABLED, enabled.isChecked())
                 .putBoolean(BridgeConfig.DIAGNOSTICS, diagnostics.isChecked()).commit()) {
+            DictationProvider.cancelPending();
             displayStatus();
             notifyUser(preferencesShared ? "设置已保存。" : "设置已保存。启用 LSPosed 模块后请重开应用并再次保存。");
         } else {
@@ -232,7 +266,9 @@ public final class SettingsActivity extends AppCompatActivity {
     }
 
     private void pause() {
+        DictationProvider.cancelPending();
         if (preferences.edit().putBoolean(BridgeConfig.ENABLED, false).commit()) {
+            DictationProvider.cancelPending();
             enabled.setChecked(false);
             displayStatus();
             notifyUser("接管已暂停。");
