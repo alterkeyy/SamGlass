@@ -18,6 +18,18 @@ final class BridgeConfig {
                 "com\\.samsung\\.android\\.honeyboard:id/[A-Za-z0-9_]+");
     }
 
+    static boolean canRoute(boolean enabled, String target) {
+        return enabled && (PICKER.equals(target) || (!imePackage(target).isEmpty()
+                && !SAMSUNG.equals(imePackage(target))));
+    }
+
+    static boolean isVoiceButton(String resource, CharSequence description, String label) {
+        if ((SAMSUNG + ":id/voice_input").equals(resource)
+                || (SAMSUNG + ":id/toolbar_voice_input").equals(resource)) return true;
+        return (SAMSUNG + ":id/bee_image_view_frame").equals(resource)
+                && description != null && !label.isEmpty() && label.contentEquals(description);
+    }
+
     static boolean canAttempt(boolean enabled, String target, String selector) {
         return enabled && !target.isEmpty() && !target.startsWith(SAMSUNG + "/")
                 && !selector.isEmpty() && validSelector(selector);
