@@ -1,19 +1,19 @@
-name: Private Android release
+name: SamGlass Android release
 
 on:
   push:
-    tags: ['v*.*.*']
+    tags: ['v*.*']
 
 permissions:
   contents: read
 
 concurrency:
-  group: voicebridge-private-release-${{ github.ref }}
+  group: samglass-release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   build:
-    if: github.repository == 'alterkeyy/VoiceBridge' && github.event.repository.private == true && github.ref_type == 'tag' && github.event.created == true && github.event.deleted == false
+    if: github.repository == 'alterkeyy/SamGlass' && github.repository_id == '1490197049' && (github.event.repository.private == true || vars.ALLOW_PUBLIC_RELEASE == 'true') && github.ref_type == 'tag' && github.event.created == true && github.event.deleted == false
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     outputs:
@@ -31,8 +31,8 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          [[ "$GITHUB_REPOSITORY" == 'alterkeyy/VoiceBridge' ]]
-          [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          [[ "$GITHUB_REPOSITORY" == 'alterkeyy/SamGlass' ]]
+          [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*))?$ ]]
           commit="$(git rev-parse "refs/tags/$TAG^{commit}")"
           [[ "$commit" == "$(git rev-parse 'HEAD^{commit}')" ]]
           [[ "$commit" == "$(git rev-parse "$GITHUB_SHA^{commit}")" ]]
@@ -42,7 +42,7 @@ jobs:
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
       - name: Test and build the unsigned release without credentials
         id: package
         shell: bash
@@ -52,27 +52,27 @@ jobs:
           unset KEYSTORE_FILE_PATH KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD
           sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           : "${sdk:?The runner has no Android SDK}"
-          if [[ ! -f "$sdk/platforms/android-35/android.jar" || ! -x "$sdk/build-tools/35.0.0/aapt" ]]; then
+          if [[ ! -f "$sdk/platforms/android-37.0/android.jar" || ! -x "$sdk/build-tools/37.0.0/aapt" ]]; then
             manager="$(command -v sdkmanager || true)"
             manager="${manager:-$sdk/cmdline-tools/latest/bin/sdkmanager}"
             test -x "$manager"
-            "$manager" --sdk_root="$sdk" 'platforms;android-35' 'build-tools;35.0.0' </dev/null
+            "$manager" --sdk_root="$sdk" 'platforms;android-37.0' 'build-tools;37.0.0' </dev/null
           fi
           ./gradlew --no-daemon --console=plain :app:testDebugUnitTest :app:lintRelease :app:assembleRelease
-          mkdir -p "$RUNNER_TEMP/voicebridge-unsigned"
-          apk="$RUNNER_TEMP/voicebridge-unsigned/voicebridge-unsigned.apk"
-          cp -- app/build/outputs/apk/release/app-release-unsigned.apk "$apk"
+          mkdir -p "$RUNNER_TEMP/samglass-unsigned"
+          apk="$RUNNER_TEMP/samglass-unsigned/samglass-unsigned.apk"
+          cp -- app/build/outputs/apk/release/SamGlass-release-unsigned.apk "$apk"
           printf 'sha256=%s\n' "$(sha256sum "$apk" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: voicebridge-unsigned
-          path: ${{ runner.temp }}/voicebridge-unsigned/voicebridge-unsigned.apk
+          name: samglass-unsigned
+          path: ${{ runner.temp }}/samglass-unsigned/samglass-unsigned.apk
           if-no-files-found: error
           retention-days: 1
 
   sign:
     needs: build
-    if: github.repository == 'alterkeyy/VoiceBridge' && github.event.repository.private == true && github.ref_type == 'tag'
+    if: github.repository == 'alterkeyy/SamGlass' && github.repository_id == '1490197049' && (github.event.repository.private == true || vars.ALLOW_PUBLIC_RELEASE == 'true') && github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
@@ -82,12 +82,12 @@ jobs:
       # This job never checks out the app or executes Gradle/project code.
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: voicebridge-unsigned
-          path: ${{ runner.temp }}/voicebridge-unsigned
+          name: samglass-unsigned
+          path: ${{ runner.temp }}/samglass-unsigned
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
       - name: Validate unsigned APK and tag version before signing
         shell: bash
         env:
@@ -95,22 +95,22 @@ jobs:
           UNSIGNED_SHA256: ${{ needs.build.outputs.unsigned_sha256 }}
         run: |
           set -euo pipefail
-          [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*))?$ ]]
           [[ "$UNSIGNED_SHA256" =~ ^[0-9a-f]{64}$ ]]
-          apk="$RUNNER_TEMP/voicebridge-unsigned/voicebridge-unsigned.apk"
+          apk="$RUNNER_TEMP/samglass-unsigned/samglass-unsigned.apk"
           [[ -f "$apk" && ! -L "$apk" ]]
           printf '%s  %s\n' "$UNSIGNED_SHA256" "$apk" | sha256sum --check --status
 
           sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           : "${sdk:?The runner has no Android SDK}"
-          tools="$sdk/build-tools/35.0.0"
+          tools="$sdk/build-tools/37.0.0"
           if [[ ! -x "$tools/aapt" || ! -x "$tools/apksigner" || ! -x "$tools/zipalign" ]]; then
             manager="$(command -v sdkmanager || true)"
             manager="${manager:-$sdk/cmdline-tools/latest/bin/sdkmanager}"
             test -x "$manager"
-            "$manager" --sdk_root="$sdk" 'build-tools;35.0.0' </dev/null
+            "$manager" --sdk_root="$sdk" 'build-tools;37.0.0' </dev/null
           fi
-          printf 'VOICEBRIDGE_BUILD_TOOLS=%s\n' "$tools" >> "$GITHUB_ENV"
+          printf 'SAMGLASS_BUILD_TOOLS=%s\n' "$tools" >> "$GITHUB_ENV"
 
           python3 - "$tools/aapt" "$apk" "$TAG" <<'PY'
           import re
@@ -123,12 +123,15 @@ jobs:
           line = next((line for line in badging.splitlines() if line.startswith("package: ")), "")
           expected = re.escape(tag[1:])
           if not re.fullmatch(
-              rf"package: name='io\.github\.voicebridge' versionCode='[1-9][0-9]*' versionName='{expected}'(?: .*)?",
+              rf"package: name='io\.github\.batterSamKeyboard' versionCode='[1-9][0-9]*' versionName='{expected}'(?: .*)?",
               line,
           ):
-              raise SystemExit("APK must have io.github.voicebridge, a positive versionCode and the tag version.")
+              raise SystemExit("APK must have io.github.batterSamKeyboard, a positive versionCode and the tag version.")
           with open(apk, "rb") as stream, zipfile.ZipFile(stream) as archive:
               names = archive.namelist()
+              entries = {"META-INF/xposed/" + item for item in ("module.prop", "java_init.list", "scope.list")}
+              if not entries.issubset(names):
+                  raise SystemExit("Missing LSPosed module metadata.")
               if len(names) != len(set(names)) or archive.testzip() is not None:
                   raise SystemExit("Invalid or ambiguous APK ZIP.")
               if any(re.fullmatch(r"META-INF/[^/]+\.(SF|RSA|DSA|EC)", n, re.I) for n in names):
@@ -162,9 +165,9 @@ jobs:
           pin="${RELEASE_CERT_SHA256,,}"
           [[ "$pin" =~ ^[0-9a-f]{64}$ ]] || { echo 'RELEASE_CERT_SHA256 must be 64 hex characters.' >&2; exit 1; }
 
-          apk="$RUNNER_TEMP/voicebridge-unsigned/voicebridge-unsigned.apk"
+          apk="$RUNNER_TEMP/samglass-unsigned/samglass-unsigned.apk"
           printf '%s  %s\n' "$UNSIGNED_SHA256" "$apk" | sha256sum --check --status
-          scratch="$(mktemp -d "$RUNNER_TEMP/voicebridge-key.XXXXXXXX")"
+          scratch="$(mktemp -d "$RUNNER_TEMP/samglass-key.XXXXXXXX")"
           trap 'rm -rf -- "$scratch"' EXIT
           keystore="$scratch/release.keystore"
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$keystore"
@@ -173,25 +176,26 @@ jobs:
             -storepass:env KEYSTORE_PASSWORD | sha256sum | cut -d' ' -f1)"
           [[ "$cert" == "$pin" ]] || { echo 'Keystore certificate does not match RELEASE_CERT_SHA256.' >&2; exit 1; }
 
-          "$VOICEBRIDGE_BUILD_TOOLS/zipalign" -f -P 16 4 "$apk" "$scratch/aligned.apk"
-          name="VoiceBridge-$TAG.apk"
+          "$SAMGLASS_BUILD_TOOLS/zipalign" -f -P 16 4 "$apk" "$scratch/aligned.apk"
+          name="SamGlass-$TAG.apk"
           output="$scratch/$name"
-          "$VOICEBRIDGE_BUILD_TOOLS/apksigner" sign \
+          "$SAMGLASS_BUILD_TOOLS/apksigner" sign \
             --ks "$keystore" --ks-key-alias "$KEY_ALIAS" \
             --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD \
             --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled true --v4-signing-enabled false \
             --out "$output" "$scratch/aligned.apk"
           unset KEYSTORE_PASSWORD KEY_PASSWORD KEY_ALIAS
 
-          result="$("$VOICEBRIDGE_BUILD_TOOLS/apksigner" verify --verbose --print-certs "$output")"
+          result="$("$SAMGLASS_BUILD_TOOLS/apksigner" verify --verbose --print-certs "$output")"
           grep -Fxq 'Number of signers: 1' <<< "$result"
           grep -Fxq "Signer #1 certificate SHA-256 digest: $pin" <<< "$result"
           grep -Fxq 'Verified using v3 scheme (APK Signature Scheme v3): true' <<< "$result"
-          "$VOICEBRIDGE_BUILD_TOOLS/zipalign" -c -P 16 4 "$output"
-          package_line() { "$VOICEBRIDGE_BUILD_TOOLS/aapt" dump badging "$1" | awk '/^package:/ { print }'; }
+          "$SAMGLASS_BUILD_TOOLS/zipalign" -c -P 16 4 "$output"
+          package_line() { "$SAMGLASS_BUILD_TOOLS/aapt" dump badging "$1" | awk '/^package:/ { print }'; }
           [[ "$(package_line "$apk")" == "$(package_line "$output")" ]]
           python3 - "$apk" "$output" <<'PY'
           import hashlib
+          import re
           import sys
           import zipfile
 
@@ -203,30 +207,30 @@ jobs:
                   return {
                       name: hashlib.sha256(apk.read(name)).digest()
                       for name in names
-                      if not name.upper().startswith("META-INF/")
+                      if not re.fullmatch(r"META-INF/(?:MANIFEST[.]MF|[^/]+[.](?:SF|RSA|DSA|EC))", name, re.I)
                   }
 
           if payload(sys.argv[1]) != payload(sys.argv[2]):
               raise SystemExit("Runtime APK payload changed while signing.")
           PY
 
-          mkdir -p "$RUNNER_TEMP/voicebridge-release"
-          install -m600 "$output" "$RUNNER_TEMP/voicebridge-release/$name"
+          mkdir -p "$RUNNER_TEMP/samglass-release"
+          install -m600 "$output" "$RUNNER_TEMP/samglass-release/$name"
           release_sha="$(sha256sum "$output" | cut -d' ' -f1)"
-          printf '%s  %s\n' "$release_sha" "$name" > "$RUNNER_TEMP/voicebridge-release/SHA256SUMS.txt"
+          printf '%s  %s\n' "$release_sha" "$name" > "$RUNNER_TEMP/samglass-release/SHA256SUMS.txt"
           printf 'apk=%s\nsha256=%s\n' "$name" "$release_sha" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: voicebridge-signed
+          name: samglass-signed
           path: |
-            ${{ runner.temp }}/voicebridge-release/VoiceBridge-*.apk
-            ${{ runner.temp }}/voicebridge-release/SHA256SUMS.txt
+            ${{ runner.temp }}/samglass-release/SamGlass-*.apk
+            ${{ runner.temp }}/samglass-release/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 3
 
   publish:
     needs: [build, sign]
-    if: github.repository == 'alterkeyy/VoiceBridge' && github.event.repository.private == true && github.ref_type == 'tag'
+    if: github.repository == 'alterkeyy/SamGlass' && github.repository_id == '1490197049' && (github.event.repository.private == true || vars.ALLOW_PUBLIC_RELEASE == 'true') && github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -234,24 +238,27 @@ jobs:
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: voicebridge-signed
-          path: ${{ runner.temp }}/voicebridge-release
-      - name: Publish the verified artifacts to this private repository only
+          name: samglass-signed
+          path: ${{ runner.temp }}/samglass-release
+      - name: Publish verified artifacts to the configured repository
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
+          ALLOW_PUBLIC_RELEASE: ${{ vars.ALLOW_PUBLIC_RELEASE }}
           SOURCE_COMMIT: ${{ needs.build.outputs.commit }}
           APK_NAME: ${{ needs.sign.outputs.apk }}
           RELEASE_SHA256: ${{ needs.sign.outputs.sha256 }}
         run: |
           set -euo pipefail
-          [[ "$GITHUB_REPOSITORY" == 'alterkeyy/VoiceBridge' ]]
-          [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          [[ "$GITHUB_REPOSITORY" == 'alterkeyy/SamGlass' ]]
+          [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*))?$ ]]
           [[ "$SOURCE_COMMIT" =~ ^[0-9a-f]{40}$ && "$RELEASE_SHA256" =~ ^[0-9a-f]{64}$ ]]
-          [[ "$APK_NAME" == "VoiceBridge-$TAG.apk" ]]
-          [[ "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" == 'true' ]]
-          cd "$RUNNER_TEMP/voicebridge-release"
+          [[ "$APK_NAME" == "SamGlass-$TAG.apk" ]]
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY" --jq .id)" == '1490197049' ]]
+          visibility="$(gh api "repos/$GITHUB_REPOSITORY" --jq .visibility)"
+          [[ "$visibility" == private || ( "$visibility" == public && "$ALLOW_PUBLIC_RELEASE" == true ) ]]
+          cd "$RUNNER_TEMP/samglass-release"
           [[ -f "$APK_NAME" && ! -L "$APK_NAME" && -f SHA256SUMS.txt && ! -L SHA256SUMS.txt ]]
           printf '%s  %s\n' "$RELEASE_SHA256" "$APK_NAME" | cmp - SHA256SUMS.txt
           sha256sum --check --status SHA256SUMS.txt
@@ -266,6 +273,19 @@ jobs:
             IFS=$'\t' read -r kind object <<< "$ref"
           done
           [[ "$kind" == commit && "$object" == "$SOURCE_COMMIT" ]]
+          cat > "$RUNNER_TEMP/release-notes.md" <<'NOTES'
+          ## SamGlass · 星璃
+
+          - 三星键盘玻璃主题，支持分区圆角、按键高光与浮动键盘。
+          - 支持细胞词库管理、语音输入切换和多种语音识别服务。
+
+          需要 LSPosed API 102。安装后勾选三星键盘并重启输入法。
+          Chatterfly 自动切回还需要勾选 Chatterfly。云端识别需要自行配置凭证。
+
+          请下载下方签名 APK，并使用 SHA256SUMS.txt 校验文件。
+          安装包名为 io.github.batterSamKeyboard，与旧版 VoiceBridge 分开安装。
+          Debug 版与正式版签名不同，请先备份设置和自定义词库。
+          NOTES
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "VoiceBridge $TAG" --notes 'Private signed APK. Verify its SHA-256 with SHA256SUMS.txt.' \
+            --title "SamGlass $TAG" --notes-file "$RUNNER_TEMP/release-notes.md" \
             "$APK_NAME" SHA256SUMS.txt
