@@ -17,6 +17,7 @@ public final class DictationProvider extends ContentProvider {
     static final String CANCEL = "cancel";
     static final String OK = "ok";
 
+    private static final ReturnSession RETURN = new ReturnSession();
     private static final DictationSession SESSION = new DictationSession();
     // SettingsActivity and this provider run in the same app process.
     private static String currentPreview;
@@ -43,9 +44,53 @@ public final class DictationProvider extends ContentProvider {
         if (context == null || caller == null) {
             return result;
         }
+        if (BridgeConfig.SAMSUNG.equals(caller)) {
+            if (SpeechConfig.START.equals(method) || SpeechConfig.CANCEL.equals(method)) {
+                return CloudSpeech.handle(context, method, editor, extras);
+            }
+            if ("config".equals(method)) {
+                Bundle config = ModuleConfig.read(context);
+                PreviewRequest.fill(config);
+                return config;
+            }
+            if ("previewResult".equals(method) && extras != null) {
+                PreviewRequest.accept(editor, extras.getString("words"));
+                return result;
+            }
+            if ("report".equals(method) && extras != null) {
+                if (extras.containsKey(SamsungPages.TOKEN)) {
+                    SamsungPages.receive(extras.getParcelable(SamsungPages.TOKEN));
+                }
+                SharedPreferences.Editor update = ModuleConfig.prefs(context).edit();
+                if (extras.containsKey("voiceSpace")) update.putBoolean("voiceSpace", extras.getBoolean("voiceSpace"));
+                if (extras.containsKey("reply")) update.putLong("reply", extras.getLong("reply"));
+                for (String key : new String[]{"effectStatus", "dictStatus", "system", "original", "missing", "empty", "learned"}) {
+                    if (extras.containsKey(key)) update.putString(key, extras.getString(key));
+                }
+                update.apply();
+                return result;
+            }
+        }
         SharedPreferences config = context.getSharedPreferences(BridgeConfig.FILE, Context.MODE_PRIVATE);
         String target = config.getString(BridgeConfig.TARGET, "");
         String targetPackage = BridgeConfig.imePackage(target);
+        if (ReturnSession.DROP.equals(method) && BridgeConfig.SAMSUNG.equals(caller)) {
+            RETURN.clear();
+            return result;
+        }
+        if (ReturnSession.BEGIN.equals(method) || ReturnSession.TAKE.equals(method)) {
+            if (!config.getBoolean(ReturnSession.ENABLED, true) || !config.getBoolean(BridgeConfig.ENABLED, false)
+                    || !ReturnSession.supported(target)) return result;
+            String active = Settings.Secure.getString(context.getContentResolver(), Settings.Secure.DEFAULT_INPUT_METHOD);
+            long now = SystemClock.elapsedRealtime();
+            if (ReturnSession.BEGIN.equals(method) && BridgeConfig.SAMSUNG.equals(caller) && target.equals(editor)) {
+                RETURN.begin(active, target, now);
+            } else if (ReturnSession.TAKE.equals(method) && targetPackage.equals(caller)) {
+                result.putString(ReturnSession.SOURCE, RETURN.take(active, target, now));
+                result.putString(BridgeConfig.TARGET, target);
+            }
+            return result;
+        }
         synchronized (DictationProvider.class) {
             if (CANCEL.equals(method) && BridgeConfig.SAMSUNG.equals(caller)) {
                 SESSION.clear();
@@ -69,6 +114,16 @@ public final class DictationProvider extends ContentProvider {
             }
         }
         return result;
+    }
+
+    @Override
+    public android.os.ParcelFileDescriptor openFile(Uri uri, String mode) throws java.io.FileNotFoundException {
+        if (!BridgeConfig.SAMSUNG.equals(getCallingPackage()) || !"r".equals(mode)
+                || uri.getPath() == null || !uri.getPath().matches("/9[0-9]{4}[.]scel")) {
+            throw new java.io.FileNotFoundException();
+        }
+        return android.os.ParcelFileDescriptor.open(new java.io.File(getContext().getFilesDir(),
+                uri.getLastPathSegment()), android.os.ParcelFileDescriptor.MODE_READ_ONLY);
     }
 
     @Override public String getType(Uri uri) { return null; }
