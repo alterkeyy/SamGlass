@@ -1,0 +1,10 @@
+# <类型>(<范围>): <描述小于50字符，以动词开头>
+# <空行>
+# <说明原因、解决方案及影响范围，每行小于72字符>
+#
+# --- COMMIT END ---
+# 每个提交只处理一项功能或一个缺陷，范围可省略。
+# 类型：feat, fix, perf, build, docs, style, revert, CI, retention, test, refactor
+# 描述以动词开头，例如 feat(glass): 添加按键内描边
+# 如有不兼容变更，请在末尾标明 BREAKING CHANGE。
+# git revert 保留自动生成的回滚消息。

@@ -3,3 +3,12 @@
 /local.properties
 /build/
 /.toolchain/
+
+# Local signing material and editor state
+*.jks
+*.keystore
+*.p12
+/keystore.properties
+/.aws/
+/.agents/
+/.codex/
