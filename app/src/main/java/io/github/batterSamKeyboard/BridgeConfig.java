@@ -1,4 +1,4 @@
-package io.github.voicebridge;
+package io.github.batterSamKeyboard;
 
 final class BridgeConfig {
     static final String SAMSUNG = "com.samsung.android.honeyboard";

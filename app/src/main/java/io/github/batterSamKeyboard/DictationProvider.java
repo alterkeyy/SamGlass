@@ -1,4 +1,4 @@
-package io.github.voicebridge;
+package io.github.batterSamKeyboard;
 
 import android.content.ContentProvider;
 import android.content.ContentValues;
@@ -11,7 +11,7 @@ import android.os.SystemClock;
 import android.provider.Settings;
 
 public final class DictationProvider extends ContentProvider {
-    static final Uri URI = Uri.parse("content://io.github.voicebridge.dictation");
+    static final Uri URI = Uri.parse("content://io.github.batterSamKeyboard.dictation");
     static final String ARM = "arm";
     static final String CONSUME = "consume";
     static final String CANCEL = "cancel";

@@ -1,4 +1,4 @@
-package io.github.voicebridge;
+package io.github.batterSamKeyboard;
 
 import org.junit.Test;
 

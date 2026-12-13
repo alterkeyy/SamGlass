@@ -1,4 +1,4 @@
-package io.github.voicebridge;
+package io.github.batterSamKeyboard;
 
 import android.inputmethodservice.InputMethodService;
 import android.provider.Settings;
@@ -17,7 +17,7 @@ import de.robv.android.xposed.XposedHelpers;
 import de.robv.android.xposed.callbacks.XC_LoadPackage;
 
 public final class VoiceHook implements IXposedHookLoadPackage {
-    private static final String MODULE = "io.github.voicebridge";
+    private static final String MODULE = "io.github.batterSamKeyboard";
     private WeakReference<InputMethodService> service = new WeakReference<>(null);
     private XSharedPreferences preferences;
 
@@ -127,6 +127,6 @@ public final class VoiceHook implements IXposedHookLoadPackage {
     }
 
     private static void log(String message) {
-        XposedBridge.log("VoiceBridge: " + message);
+        XposedBridge.log("SamGlass: " + message);
     }
 }

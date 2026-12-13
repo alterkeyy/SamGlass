@@ -1,4 +1,4 @@
-package io.github.voicebridge;
+package io.github.batterSamKeyboard;
 
 import android.content.Context;
 import android.content.res.Configuration;

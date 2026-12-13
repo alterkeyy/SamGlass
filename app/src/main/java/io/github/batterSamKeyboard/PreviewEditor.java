@@ -1,4 +1,4 @@
-package io.github.voicebridge;
+package io.github.batterSamKeyboard;
 
 import android.text.InputType;
 import android.view.inputmethod.EditorInfo;
@@ -8,7 +8,7 @@ import java.util.regex.Pattern;
 
 /** The sole field we control well enough to allow experimental auto-start. */
 final class PreviewEditor {
-    private static final String PACKAGE = "io.github.voicebridge";
+    private static final String PACKAGE = "io.github.batterSamKeyboard";
     private static final String PREFIX = PACKAGE + ".preview:";
     private static final Pattern OPTION = Pattern.compile(Pattern.quote(PREFIX)
             + "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");

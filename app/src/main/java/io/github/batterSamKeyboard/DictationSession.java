@@ -1,4 +1,4 @@
-package io.github.voicebridge;
+package io.github.batterSamKeyboard;
 
 /** One explicitly requested keyboard transition, valid briefly and usable once. */
 final class DictationSession {

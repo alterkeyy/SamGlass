@@ -1,4 +1,4 @@
-package io.github.voicebridge;
+package io.github.batterSamKeyboard;
 
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
@@ -100,7 +100,7 @@ public final class SettingsActivity extends AppCompatActivity {
                 : state.getString("selector", ""));
         selectorField.addView(selector);
         diagnostics = addSwitch(trigger, "记录按钮资源 ID", preferences.getBoolean(BridgeConfig.DIAGNOSTICS, false));
-        addText(trigger, "在 LSPosed 日志中查找 VoiceBridge；仅记录按钮资源名。",
+        addText(trigger, "在 LSPosed 日志中查找 SamGlass；仅记录按钮资源名。",
                 com.google.android.material.R.style.TextAppearance_Material3_BodyMedium);
         addButton(trigger, "保存设置", true, this::save);
         addButton(trigger, "暂停接管", false, this::pause);
@@ -281,7 +281,7 @@ public final class SettingsActivity extends AppCompatActivity {
         screen = new LinearLayout(this);
         screen.setOrientation(LinearLayout.VERTICAL);
         MaterialToolbar toolbar = new MaterialToolbar(this);
-        toolbar.setTitle("三星语音切换");
+        toolbar.setTitle("SamGlass · 星璃");
         screen.addView(toolbar, new LinearLayout.LayoutParams(-1, dp(64)));
 
         ScrollView scroll = new ScrollView(this);
