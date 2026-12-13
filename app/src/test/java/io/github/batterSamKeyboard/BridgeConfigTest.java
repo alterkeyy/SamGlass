@@ -34,6 +34,23 @@ public final class BridgeConfigTest {
         assertFalse(BridgeConfig.canAttempt(true, BridgeConfig.SAMSUNG + "/.Ime", MIC));
     }
 
+    @Test public void automaticRoutingNeedsNoSelectorAndRejectsSelfAndMalformedTargets() {
+        assertTrue(BridgeConfig.canRoute(true, TARGET));
+        assertTrue(BridgeConfig.canRoute(true, BridgeConfig.PICKER));
+        assertFalse(BridgeConfig.canRoute(false, TARGET));
+        assertFalse(BridgeConfig.canRoute(true, BridgeConfig.SAMSUNG + "/.Service"));
+        assertFalse(BridgeConfig.canRoute(true, "missing"));
+    }
+
+    @Test public void toolbarMatchRequiresTheVoiceLabelOnSharedButtons() {
+        String icon = BridgeConfig.SAMSUNG + ":id/bee_image_view_frame";
+        assertTrue(BridgeConfig.isVoiceButton(icon, "语音输入", "语音输入"));
+        assertTrue(BridgeConfig.isVoiceButton(MIC, null, ""));
+        assertFalse(BridgeConfig.isVoiceButton(icon, "表情", "语音输入"));
+        assertFalse(BridgeConfig.isVoiceButton(icon, "", ""));
+        assertFalse(BridgeConfig.isVoiceButton(BridgeConfig.SAMSUNG + ":id/search_voice_btn", "语音输入", "语音输入"));
+    }
+
     @Test
     public void samsungPackageMustBeExact() {
         assertTrue(BridgeConfig.isSamsungActive(BridgeConfig.SAMSUNG + "/.Ime"));
