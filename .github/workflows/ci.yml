@@ -38,4 +38,5 @@ jobs:
             test -x "$manager"
             "$manager" --sdk_root="$sdk" 'platforms;android-37.0' 'build-tools;37.0.0' </dev/null
           fi
-          ./gradlew --no-daemon --console=plain :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+          ./gradlew --no-daemon --console=plain :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease
+          python3 scripts/check_release.py app/build/outputs/apk/release/SamGlass-release-unsigned.apk "$sdk/build-tools/37.0.0/dexdump"

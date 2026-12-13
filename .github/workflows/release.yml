@@ -59,6 +59,7 @@ jobs:
             "$manager" --sdk_root="$sdk" 'platforms;android-37.0' 'build-tools;37.0.0' </dev/null
           fi
           ./gradlew --no-daemon --console=plain :app:testDebugUnitTest :app:lintRelease :app:assembleRelease
+          python3 scripts/check_release.py app/build/outputs/apk/release/SamGlass-release-unsigned.apk "$sdk/build-tools/37.0.0/dexdump"
           mkdir -p "$RUNNER_TEMP/samglass-unsigned"
           apk="$RUNNER_TEMP/samglass-unsigned/samglass-unsigned.apk"
           cp -- app/build/outputs/apk/release/SamGlass-release-unsigned.apk "$apk"
@@ -276,8 +277,9 @@ jobs:
           cat > "$RUNNER_TEMP/release-notes.md" <<'NOTES'
           ## SamGlass · 星璃
 
-          - 三星键盘玻璃主题，支持分区圆角、按键高光与浮动键盘。
-          - 支持细胞词库管理、语音输入切换和多种语音识别服务。
+          - 使用 R8 移除未使用的代码和资源，压缩 DEX，减小安装包。
+          - 在签名前校验 LSPosed 入口类、构造函数和模块回调。
+          - 沿用 1.0 正式签名，可直接覆盖安装 1.0 正式版。
 
           需要 LSPosed API 102。安装后勾选三星键盘并重启输入法。
           Chatterfly 自动切回还需要勾选 Chatterfly。云端识别需要自行配置凭证。
