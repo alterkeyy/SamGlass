@@ -6,14 +6,17 @@ android {
     namespace = 'io.github.batterSamKeyboard'
     compileSdk = 37
     buildToolsVersion = "37.0.0"
+    // The app has a Chinese UI. Keep Chinese and English library strings plus defaults.
+    androidResources.localeFilters += ['zh', 'zh-rCN', 'zh-rTW', 'zh-rHK', 'en', 'en-rGB', 'en-rAU', 'en-rCA', 'en-rIN']
+    packaging.dex.useLegacyPackaging = true
     packaging.resources.merges += "META-INF/xposed/*"
 
     defaultConfig {
         applicationId = 'io.github.batterSamKeyboard'
         minSdk = 28
         targetSdk = 34
-        versionCode = 5
-        versionName = '1.0'
+        versionCode = 6
+        versionName = '1.0.1'
     }
 
     def debugKey = rootProject.file('.toolchain/debug.keystore')
@@ -41,6 +44,13 @@ android {
                 signingConfig = signingConfigs.release
             }
         }
+    }
+
+    buildTypes.release {
+        optimization {
+            enable = true
+        }
+        proguardFiles 'proguard-rules.pro'
     }
 
     compileOptions {
