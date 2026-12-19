@@ -59,6 +59,10 @@ public final class SettingsActivityTest {
             nav.setSelectedItemId(R.id.page_voice);
             View root = activity.findViewById(android.R.id.content);
             MaterialSwitch keep = (MaterialSwitch) findText(root, "无缝切换");
+            MaterialSwitch always = (MaterialSwitch) findText(root, "每次收起 Chatterfly 都切回三星");
+            assertTrue(always.isChecked());
+            always.performClick();
+            assertFalse(prefs.getBoolean(ReturnSession.ALWAYS_CHATTERFLY, true));
             View delay = findText(root, "切回延迟  ·  100 毫秒");
             assertTrue(keep.isChecked());
             assertFalse(delay.isShown());

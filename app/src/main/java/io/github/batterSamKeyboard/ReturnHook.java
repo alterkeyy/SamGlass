@@ -30,8 +30,19 @@ final class ReturnHook {
         }
     }
 
+    // A keyboard can override the IME callbacks or hide its own window.
+    @androidx.annotation.RequiresApi(34)
+    void observeWindow(InputMethodService ime) {
+        android.view.View decor = ime.getWindow().getWindow().getDecorView();
+        decor.getViewTreeObserver().addOnWindowVisibilityChangeListener(visibility -> {
+            if (visibility == android.view.View.VISIBLE) shown(ime);
+            else hidden(ime);
+        });
+        Log.i("SamGlass", "Chatterfly window observer installed");
+    }
+
     void shown(InputMethodService ime) {
-        if (owner == ime && source != null) {
+        if (owner == ime) {
             pending.onReopen();
             return;
         }
@@ -39,6 +50,12 @@ final class ReturnHook {
         String configured = prefs.getString(BridgeConfig.TARGET, "");
         if (!ime.getPackageName().equals(BridgeConfig.imePackage(configured))
                 || !prefs.getBoolean(ReturnSession.ENABLED, true)) return;
+        if (restoreOnHide(prefs, ime.getPackageName(), configured)) {
+            owner = ime;
+            target = configured;
+            Log.i("SamGlass", "Chatterfly return armed locally");
+            return;
+        }
         try {
             Bundle result = ime.getContentResolver().call(DictationProvider.URI, ReturnSession.TAKE, null, null);
             if (result == null) return;
@@ -62,15 +79,31 @@ final class ReturnHook {
     }
 
     private boolean canReturn(InputMethodService ime) {
-        return source != null && target != null && prefs.getBoolean(ReturnSession.ENABLED, true)
+        String active = activeIme(ime);
+        if (target == null || !target.equals(active)) return false;
+        if (source == null) return restoreOnHide(prefs, ime.getPackageName(), active);
+        return prefs.getBoolean(ReturnSession.ENABLED, true)
                 && prefs.getBoolean(BridgeConfig.ENABLED, true)
-                && target.equals(prefs.getString(BridgeConfig.TARGET, ""))
-                && target.equals(Settings.Secure.getString(ime.getContentResolver(),
-                        Settings.Secure.DEFAULT_INPUT_METHOD));
+                && SpeechConfig.IME.equals(prefs.getString(SpeechConfig.MODE, SpeechConfig.IME))
+                && target.equals(prefs.getString(BridgeConfig.TARGET, ""));
+    }
+
+    static boolean restoreOnHide(SharedPreferences prefs, String pkg, String active) {
+        return ReturnSession.CHATTERFLY.equals(pkg)
+                && active != null && pkg.equals(BridgeConfig.imePackage(active))
+                && active.equals(prefs.getString(BridgeConfig.TARGET, ""))
+                && prefs.getBoolean(BridgeConfig.ENABLED, true)
+                && prefs.getBoolean(ReturnSession.ENABLED, true)
+                && prefs.getBoolean(ReturnSession.ALWAYS_CHATTERFLY, true)
+                && SpeechConfig.IME.equals(prefs.getString(SpeechConfig.MODE, SpeechConfig.IME));
+    }
+
+    private static String activeIme(InputMethodService ime) {
+        return Settings.Secure.getString(ime.getContentResolver(), Settings.Secure.DEFAULT_INPUT_METHOD);
     }
 
     void hidden(InputMethodService ime) {
-        if (owner != ime || source == null) return;
+        if (owner != ime) return;
         pending.schedule(prefs.getInt(ReturnSession.DELAY, ReturnSession.DEFAULT_DELAY));
     }
 
@@ -111,19 +144,28 @@ final class ReturnHook {
         InputMethodService ime = owner;
         if (ime == null) return;
         if (canReturn(ime)) switchBack(ime);
-        else clear();
+        else {
+            Log.i("SamGlass", "Return skipped: keyboard or settings changed");
+            clear();
+        }
     }
 
     private boolean switchBack(InputMethodService ime) {
         try {
             for (InputMethodInfo info : ime.getSystemService(InputMethodManager.class).getEnabledInputMethodList()) {
-                if (!source.equals(info.getId())) continue;
-                String destination = source;
+                String destination = info.getId();
+                if (!BridgeConfig.isSamsungActive(destination)) continue;
+                if (source != null && !source.equals(destination)) continue;
                 clear();
                 ime.switchInputMethod(destination);
                 Log.i("SamGlass", "Return requested for Samsung");
+                new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                    if (destination.equals(activeIme(ime))) Log.i("SamGlass", "Samsung return confirmed");
+                    else Log.w("SamGlass", "Samsung not active after return request");
+                }, 500);
                 return true;
             }
+            Log.w("SamGlass", "Samsung missing from enabled keyboards");
         } catch (RuntimeException e) {
             Log.w("SamGlass", "Unable to restore Samsung", e);
         }

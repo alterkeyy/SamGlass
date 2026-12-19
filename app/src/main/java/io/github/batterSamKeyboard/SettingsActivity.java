@@ -49,7 +49,7 @@ public final class SettingsActivity extends AppCompatActivity {
     private LinearLayout advanced;
     private LinearLayout backSettings;
     private LinearLayout returnOptions, delayOptions;
-    private MaterialSwitch autoReturn, keepOpen;
+    private MaterialSwitch autoReturn, keepOpen, alwaysChatterfly;
     private TextView returnHint;
     private View grantReturn;
     private MaterialSwitch diagnostics;
@@ -287,6 +287,12 @@ public final class SettingsActivity extends AppCompatActivity {
         returnOptions = new LinearLayout(this);
         returnOptions.setOrientation(LinearLayout.VERTICAL);
         backSettings.addView(returnOptions);
+        alwaysChatterfly = addSwitch(returnOptions, "每次收起 Chatterfly 都切回三星",
+                preferences.getBoolean(ReturnSession.ALWAYS_CHATTERFLY, true));
+        alwaysChatterfly.setOnCheckedChangeListener((v, checked) -> {
+            preferences.edit().putBoolean(ReturnSession.ALWAYS_CHATTERFLY, checked).apply();
+            displayStatus();
+        });
         keepOpen = addSwitch(returnOptions, "无缝切换", preferences.getBoolean(ReturnSession.KEEP_OPEN, true));
         keepOpen.setOnCheckedChangeListener((v, checked) -> {
             preferences.edit().putBoolean(ReturnSession.KEEP_OPEN, checked).apply();
@@ -348,12 +354,18 @@ public final class SettingsActivity extends AppCompatActivity {
         backSettings.setVisibility(fixedTarget ? View.VISIBLE : View.GONE);
         returnOptions.setVisibility(autoReturn.isChecked() ? View.VISIBLE : View.GONE);
         delayOptions.setVisibility(keepOpen.isChecked() ? View.GONE : View.VISIBLE);
-        boolean granted = App.grantedScope.contains(BridgeConfig.imePackage(selectedTarget));
+        String targetPackage = BridgeConfig.imePackage(selectedTarget);
+        boolean chatterfly = ReturnSession.CHATTERFLY.equals(targetPackage);
+        alwaysChatterfly.setVisibility(chatterfly ? View.VISIBLE : View.GONE);
+        boolean granted = App.grantedScope.contains(targetPackage);
         grantReturn.setVisibility(granted ? View.GONE : View.VISIBLE);
         returnHint.setText(granted
                 ? (keepOpen.isChecked() ? "返回时保持键盘展开，继续在原处打字。"
                         : "按返回后键盘收起，下次输入使用三星键盘。")
-                : "请在 LSPosed 中授权目标输入法并重启它。手动打开的键盘不受影响。");
+                : "请在 LSPosed 中授权目标输入法并重启它。");
+        if (chatterfly && alwaysChatterfly.isChecked()) {
+            returnHint.append("手动切到 Chatterfly 后收起键盘也会切回三星。");
+        }
         if (!enabled.isChecked()) {
             status.setText("开启后，长按空格使用下方选定的语音输入方式。");
         } else if (!App.connected) {

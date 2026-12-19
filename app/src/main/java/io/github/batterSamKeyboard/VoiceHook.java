@@ -107,6 +107,14 @@ public final class VoiceHook extends XposedModule {
 
     private void installReturn() throws NoSuchMethodException {
         ReturnHook back = new ReturnHook(preferences);
+        if (android.os.Build.VERSION.SDK_INT >= 34) {
+            hook(InputMethodService.class.getDeclaredMethod("onCreate")).intercept(chain -> {
+                Object result = chain.proceed();
+                InputMethodService ime = (InputMethodService) chain.getThisObject();
+                if (ReturnSession.CHATTERFLY.equals(ime.getPackageName())) back.observeWindow(ime);
+                return result;
+            });
+        }
         // Some keyboards override the window callbacks without calling super.
         for (Method method : new Method[]{
                 InputMethodService.class.getDeclaredMethod("onWindowShown"),
@@ -245,7 +253,8 @@ public final class VoiceHook extends XposedModule {
                     TargetDictation.arm(current);
                 }
                 boolean returning = ReturnSession.supported(target)
-                        && preferences.getBoolean(ReturnSession.ENABLED, true);
+                        && preferences.getBoolean(ReturnSession.ENABLED, true)
+                        && !ReturnHook.restoreOnHide(preferences, info.getPackageName(), target);
                 if (returning) ReturnHook.send(current, ReturnSession.BEGIN, target);
                 try {
                     current.switchInputMethod(target);

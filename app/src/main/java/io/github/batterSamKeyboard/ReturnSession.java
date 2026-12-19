@@ -8,6 +8,7 @@ final class ReturnSession {
     static final String DROP = "dropReturn";
     static final String SOURCE = "source";
     static final String ENABLED = "autoReturn";
+    static final String ALWAYS_CHATTERFLY = "alwaysReturnChatterfly";
     static final String KEEP_OPEN = "returnKeepOpen";
     static final String DELAY = "returnDelay";
     static final int DEFAULT_DELAY = 150;
