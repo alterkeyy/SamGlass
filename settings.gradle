@@ -8,7 +8,26 @@ pluginManagement {
 
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    def ghUser = providers.gradleProperty('ghUsername').orElse(providers.environmentVariable('GH_USERNAME'))
+    def ghToken = providers.gradleProperty('ghAccessToken').orElse(providers.environmentVariable('GH_ACCESS_TOKEN'))
     repositories {
+        ['oneui-design': 'io.github.tribalfs',
+         'sesl-androidx': 'sesl.androidx',
+         'sesl-material-components-android': 'sesl.com.google.android.material'].each { repo, prefix ->
+            exclusiveContent {
+                forRepository {
+                    maven {
+                        url = uri("https://maven.pkg.github.com/tribalfs/$repo")
+                        credentials {
+                            username = ghUser.orNull
+                            password = ghToken.orNull
+                        }
+                        authentication { basic(BasicAuthentication) }
+                    }
+                }
+                filter { includeGroupAndSubgroups(prefix) }
+            }
+        }
         google()
         mavenCentral()
     }

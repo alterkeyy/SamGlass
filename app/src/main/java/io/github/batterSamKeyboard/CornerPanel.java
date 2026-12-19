@@ -8,11 +8,10 @@ import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import com.google.android.material.button.MaterialButton;
-import com.google.android.material.button.MaterialButtonToggleGroup;
-import com.google.android.material.color.MaterialColors;
-import com.google.android.material.materialswitch.MaterialSwitch;
-import com.google.android.material.slider.Slider;
+import com.google.android.material.tabs.TabLayout;
+
+import dev.oneuiproject.oneui.widget.RoundedTabLayout;
+import dev.oneuiproject.oneui.widget.SwitchItemView;
 
 import java.util.function.IntConsumer;
 
@@ -22,23 +21,17 @@ final class CornerPanel {
     private final LinearLayout editor, controls;
     private final View sample;
     private final GradientDrawable shape = new GradientDrawable();
-    private final MaterialButtonToggleGroup modes;
+    private final RoundedTabLayout modes;
     private String region;
 
     CornerPanel(LinearLayout card, SharedPreferences prefs) {
         this.prefs = prefs;
         context = card.getContext();
-        MaterialSwitch enabled = new MaterialSwitch(context);
-        enabled.setText("启用圆角");
-        enabled.setChecked(prefs.getBoolean("rounding", true));
-        enabled.setMinHeight(dp(48));
-        enabled.setTextSize(16);
-        enabled.setSwitchPadding(dp(12));
-        card.addView(enabled, -1, -2);
+        SwitchItemView enabled = OneUi.toggle(card, "启用圆角", prefs.getBoolean("rounding", true));
         editor = column();
         card.addView(editor);
         editor.setVisibility(enabled.isChecked() ? View.VISIBLE : View.GONE);
-        enabled.setOnCheckedChangeListener((v, on) -> {
+        OneUi.onChange(enabled, on -> {
             prefs.edit().putBoolean("rounding", on).apply();
             editor.setVisibility(on ? View.VISIBLE : View.GONE);
             ModuleConfig.changed(context);
@@ -51,8 +44,8 @@ final class CornerPanel {
         sample = preview;
         preview.setText("圆角预览");
         preview.setGravity(Gravity.CENTER);
-        preview.setTextColor(MaterialColors.getColor(card, com.google.android.material.R.attr.colorOnSecondaryContainer));
-        shape.setColor(MaterialColors.getColor(card, com.google.android.material.R.attr.colorSecondaryContainer));
+        preview.setTextColor(OneUi.accent(context));
+        shape.setColor(context.getColor(R.color.settings_subtle));
         preview.setBackground(shape);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(96));
         params.setMargins(dp(16), dp(12), dp(16), dp(12));
@@ -77,33 +70,24 @@ final class CornerPanel {
         return layout;
     }
 
-    private MaterialButtonToggleGroup group(String[] titles, int checked, IntConsumer select) {
-        MaterialButtonToggleGroup group = new MaterialButtonToggleGroup(context);
-        group.setSingleSelection(true);
-        group.setSelectionRequired(true);
-        for (String title : titles) {
-            MaterialButton button = new MaterialButton(context, null,
-                    com.google.android.material.R.attr.materialButtonOutlinedStyle);
-            button.setId(View.generateViewId());
-            button.setText(title);
-            button.setMinWidth(0);
-            button.setPaddingRelative(dp(3), 0, dp(3), 0);
-            button.setTextSize(13);
-            button.setMinHeight(dp(48));
-            group.addView(button, new LinearLayout.LayoutParams(0, -2, 1));
-        }
-        editor.addView(group, -1, -2);
-        group.check(group.getChildAt(checked).getId());
-        group.addOnButtonCheckedListener((buttons, id, on) -> {
-            if (on) select.accept(buttons.indexOfChild(buttons.findViewById(id)));
+    private RoundedTabLayout group(String[] titles, int checked, IntConsumer select) {
+        RoundedTabLayout group = new RoundedTabLayout(context);
+        group.setSelectedTabIndicatorColor(android.graphics.Color.TRANSPARENT);
+        for (String title : titles) group.addTab(group.newTab().setText(title), false);
+        group.selectTab(group.getTabAt(checked));
+        group.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener() {
+            @Override public void onTabSelected(TabLayout.Tab tab) { select.accept(tab.getPosition()); }
+            @Override public void onTabUnselected(TabLayout.Tab tab) {}
+            @Override public void onTabReselected(TabLayout.Tab tab) {}
         });
+        OneUi.inset(editor, group, 8);
         return group;
     }
 
     private void select(int index) {
         region = Corners.REGIONS[index];
         prefs.edit().putInt("cornerRegion", index).apply();
-        modes.check(modes.getChildAt(Corners.mode(prefs, region)).getId());
+        modes.selectTab(modes.getTabAt(Corners.mode(prefs, region)));
         render();
     }
 
@@ -134,25 +118,16 @@ final class CornerPanel {
         int value = Corners.value(prefs, region, mode, index);
         TextView caption = new TextView(context);
         caption.setGravity(Gravity.CENTER);
-        caption.setText(label + "  " + value + " dp");
+        caption.setText(context.getString(R.string.corner_value, label, value));
         caption.setMinHeight(dp(36));
-        caption.setTextColor(MaterialColors.getColor(parent, com.google.android.material.R.attr.colorPrimary));
+        caption.setTextColor(OneUi.accent(context));
         parent.addView(caption, -1, -2);
-        Slider slider = new Slider(context);
-        slider.setValueTo(48);
-        slider.setStepSize(1);
-        slider.setTickVisible(false);
-        slider.setTrackHeight(dp(6));
-        slider.setValue(value);
-        slider.setContentDescription(label + "圆角");
-        slider.addOnChangeListener((s, v, user) -> {
-            if (!user) return;
-            caption.setText(label + "  " + Math.round(v) + " dp");
-            prefs.edit().putInt(key, Math.round(v)).apply();
+        OneUi.seek(parent, label + "圆角", 48, value, 1, v -> {
+            caption.setText(context.getString(R.string.corner_value, label, v));
+            prefs.edit().putInt(key, v).apply();
             updateShape();
             ModuleConfig.changed(context);
         });
-        parent.addView(slider);
     }
 
     private void updateShape() {

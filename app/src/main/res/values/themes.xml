@@ -1,12 +1,9 @@
 <resources>
-    <style name="Theme.SamGlass" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="colorPrimary">@color/bridge_primary</item>
-        <item name="colorOnPrimary">@color/bridge_on_primary</item>
-        <item name="android:windowLightStatusBar">?attr/isLightTheme</item>
-        <item name="android:statusBarColor">?attr/colorSurface</item>
-        <item name="android:navigationBarColor">?attr/colorSurface</item>
-        <item name="android:windowLightNavigationBar">?attr/isLightTheme</item>
+    <style name="Theme.SamGlass" parent="OneUITheme">
     </style>
-    <color name="bridge_primary">#465D92</color>
-    <color name="bridge_on_primary">#FFFFFF</color>
+    <color name="settings_text">#171717</color>
+    <color name="settings_detail">#595959</color>
+    <color name="settings_accent">#245FC1</color>
+    <color name="settings_subtle">#F0F3F9</color>
+    <color name="settings_danger">#B3261E</color>
 </resources>

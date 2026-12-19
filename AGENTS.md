@@ -10,7 +10,9 @@ SamGlass 是三星键盘的 LSPosed API 102 模块，提供玻璃主题、细胞
 
 ## 构建与运行
 
-本地开发和 CI/CD 统一使用 JDK 21 运行 Gradle，应用源码和字节码目标保持 Java 17。运行 `./gradlew --version` 确认启动器和守护进程均使用 JDK 21。准备 Android SDK Platform 37.0 和 Build Tools 37.0.0。在仓库根目录使用 Gradle Wrapper 执行以下命令。
+本地开发和 CI/CD 统一使用 JDK 21 运行 Gradle，应用源码和字节码目标保持 Java 17。运行 `./gradlew --version` 确认启动器和守护进程均使用 JDK 21。准备 Android SDK Platform 37.1 和 Build Tools 37.0.0。在仓库根目录使用 Gradle Wrapper 执行以下命令。
+
+`onedesign` 分支使用 One UI 8 和 SESL。按 README 配置 GitHub Packages 只读凭证，避免将令牌写入仓库或输出到日志。
 
 | 命令 | 用途 |
 | --- | --- |
@@ -35,7 +37,7 @@ SamGlass 是三星键盘的 LSPosed API 102 模块，提供玻璃主题、细胞
 
 ## 测试与真机验证
 
-使用 JUnit 4 测试逻辑，使用 Robolectric 验证 Android 界面和生命周期。测试类按 `被测类名Test` 命名，方法名描述预期行为，例如 `darkConfigurationInflatesMaterialControls`。项目未设置覆盖率门槛，修复缺陷时请补充回归测试。
+使用 JUnit 4 测试逻辑，使用 Robolectric 验证 Android 界面和生命周期。测试类按 `被测类名Test` 命名，方法名描述预期行为，例如 `darkConfigurationInflatesOneUiControls`。项目未设置覆盖率门槛，修复缺陷时请补充回归测试。
 
 修改键盘钩子后，在真机上验证目标切换，并关闭替换开关，确认三星原有语音功能恢复。修改自动听写时，验证只有用户明确开启的应用内试写会话能触发自动听写，普通输入框和密码框均不能触发。
 

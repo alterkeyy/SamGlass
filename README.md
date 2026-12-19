@@ -63,19 +63,30 @@ Android / LSPosed API 102 · v1.0.5。支持三星键盘玻璃主题、搜狗细
 | 有 `Switch requested`，键盘没有切换 | 这条日志表示请求已发出。确认目标仍已启用、三星仍是当前输入法、当前文本框保持焦点。 |
 | 切换成功但听写没上屏 | 在目标键盘内单独复测麦克风权限、听写流程及文本框兼容性。 |
 
+## One UI 8 界面
+
+`onedesign` 分支使用 [tribalfs/oneui-design](https://github.com/tribalfs/oneui-design) 0.9.20+oneui8 及配套 SESL 8 组件。设置页使用可折叠标题、底部标签、分组列表、开关、圆角选项和滑块。键盘进程内的听写浮层使用宿主控件，避免加载设置应用的资源。
+
 ## 构建
 
-本地开发和 CI/CD 使用 JDK 21 运行 Gradle，应用的 Java 源码和字节码目标为 17。构建还需要 Android SDK Platform 37.0 和 Build Tools 37.0.0。命令如下：
+One UI 和 SESL 依赖来自 GitHub Packages。需要有 `read:packages` 权限的 GitHub 登录，可使用环境变量 `GH_USERNAME` 和 `GH_ACCESS_TOKEN`，或在用户级 `~/.gradle/gradle.properties` 中设置 `ghUsername` 与 `ghAccessToken`。不要将凭证写入仓库。使用 GitHub CLI 时可在当前终端执行以下命令。
+
+```bash
+export GH_USERNAME="$(gh api user --jq .login)"
+export GH_ACCESS_TOKEN="$(gh auth token)"
+```
+
+本地开发和 CI/CD 使用 JDK 21 运行 Gradle，应用的 Java 源码和字节码目标为 17。构建还需要 Android SDK Platform 37.1 和 Build Tools 37.0.0。命令如下：
 
 ```bash
 export ANDROID_HOME=/path/to/android-sdk
 "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
 "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
-  "platforms;android-37.0" "build-tools;37.0.0" "platform-tools"
+  "platforms;android-37.1" "build-tools;37.0.0" "platform-tools"
 ./build.sh
 ```
 
-`build.sh` 依次请求 APK、单元测试和 Android Lint。Gradle Wrapper 固定为 9.9.3。首次运行需要获取 Android Gradle Plugin、Material Components 和 Xposed 编译接口。Xposed API 仅用于编译，运行时由 LSPosed 提供。
+`build.sh` 依次请求 APK、单元测试和 Android Lint。Gradle Wrapper 固定为 9.9.3。首次运行需要获取 Android Gradle Plugin、One UI、SESL 和 Xposed 编译接口。Xposed API 仅用于编译，运行时由 LSPosed 提供。
 
 APK 位于 `app/build/outputs/apk/debug/SamGlass-debug.apk`。覆盖安装需要相同的包名和签名。
 

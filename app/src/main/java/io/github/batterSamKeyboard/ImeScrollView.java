@@ -3,10 +3,11 @@ package io.github.batterSamKeyboard;
 import android.content.Context;
 import android.graphics.Rect;
 import android.view.View;
-import android.widget.ScrollView;
+
+import androidx.core.widget.NestedScrollView;
 
 /** Let the compositor sample live page content beneath the IME, including during a fling. */
-final class ImeScrollView extends ScrollView {
+final class ImeScrollView extends NestedScrollView {
     ImeScrollView(Context context) {
         super(context);
         setClipToPadding(false);

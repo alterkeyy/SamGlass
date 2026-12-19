@@ -14,6 +14,9 @@ concurrency:
 
 jobs:
   check:
+    permissions:
+      contents: read
+      packages: read
     if: github.repository == 'alterkeyy/SamGlass' && github.repository_id == '1490197049'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -27,16 +30,19 @@ jobs:
           distribution: temurin
           java-version: '21'
       - name: Verify Android build and unit tests
+        env:
+          GH_USERNAME: ${{ github.actor }}
+          GH_ACCESS_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
           sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           : "${sdk:?The runner has no Android SDK}"
-          if [[ ! -f "$sdk/platforms/android-37.0/android.jar" || ! -x "$sdk/build-tools/37.0.0/aapt" ]]; then
+          if [[ ! -f "$sdk/platforms/android-37.1/android.jar" || ! -x "$sdk/build-tools/37.0.0/aapt" ]]; then
             manager="$(command -v sdkmanager || true)"
             manager="${manager:-$sdk/cmdline-tools/latest/bin/sdkmanager}"
             test -x "$manager"
-            "$manager" --sdk_root="$sdk" 'platforms;android-37.0' 'build-tools;37.0.0' </dev/null
+            "$manager" --sdk_root="$sdk" 'platforms;android-37.1' 'build-tools;37.0.0' </dev/null
           fi
           ./gradlew --no-daemon --console=plain :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease
           python3 scripts/check_release.py app/build/outputs/apk/release/SamGlass-release-unsigned.apk "$sdk/build-tools/37.0.0/dexdump"

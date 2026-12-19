@@ -1,0 +1,8 @@
+<dev.oneuiproject.oneui.widget.SwitchItemView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:clickable="true"
+    app:showTopDivider="false"
+    app:separateSwitch="false"/>

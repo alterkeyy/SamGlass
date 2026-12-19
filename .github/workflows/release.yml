@@ -13,6 +13,9 @@ concurrency:
 
 jobs:
   build:
+    permissions:
+      contents: read
+      packages: read
     if: github.repository == 'alterkeyy/SamGlass' && github.repository_id == '1490197049' && (github.event.repository.private == true || vars.ALLOW_PUBLIC_RELEASE == 'true') && github.ref_type == 'tag' && github.event.created == true && github.event.deleted == false
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -43,8 +46,11 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - name: Test and build the unsigned release without credentials
+      - name: Test and build without signing credentials
         id: package
+        env:
+          GH_USERNAME: ${{ github.actor }}
+          GH_ACCESS_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
@@ -52,11 +58,11 @@ jobs:
           unset KEYSTORE_FILE_PATH KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD
           sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           : "${sdk:?The runner has no Android SDK}"
-          if [[ ! -f "$sdk/platforms/android-37.0/android.jar" || ! -x "$sdk/build-tools/37.0.0/aapt" ]]; then
+          if [[ ! -f "$sdk/platforms/android-37.1/android.jar" || ! -x "$sdk/build-tools/37.0.0/aapt" ]]; then
             manager="$(command -v sdkmanager || true)"
             manager="${manager:-$sdk/cmdline-tools/latest/bin/sdkmanager}"
             test -x "$manager"
-            "$manager" --sdk_root="$sdk" 'platforms;android-37.0' 'build-tools;37.0.0' </dev/null
+            "$manager" --sdk_root="$sdk" 'platforms;android-37.1' 'build-tools;37.0.0' </dev/null
           fi
           ./gradlew --no-daemon --console=plain :app:testDebugUnitTest :app:lintRelease :app:assembleRelease
           python3 scripts/check_release.py app/build/outputs/apk/release/SamGlass-release-unsigned.apk "$sdk/build-tools/37.0.0/dexdump"

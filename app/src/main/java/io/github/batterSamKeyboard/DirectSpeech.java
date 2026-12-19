@@ -110,23 +110,23 @@ final class DirectSpeech implements RecognitionListener {
         host = (ViewGroup) ime.getWindow().getWindow().getDecorView();
         panel = new LinearLayout(ime);
         panel.setGravity(Gravity.CENTER_VERTICAL);
-        panel.setPadding(dp(8), dp(12), dp(8), dp(12));
+        panel.setPadding(dp(10), dp(8), dp(10), dp(8));
         panel.setClickable(true);
         GradientDrawable background = new GradientDrawable();
-        background.setCornerRadius(dp(22));
-        background.setColor(0xff16363d);
+        background.setCornerRadius(dp(28));
+        background.setColor(dark() ? 0xff252527 : Color.WHITE);
         panel.setBackground(background);
-        panel.setElevation(dp(16));
-        Button cancel = button("取消");
+        panel.setElevation(dp(8));
+        Button cancel = button("取消", false);
         cancel.setOnClickListener(v -> cancel());
         status = new TextView(ime);
         status.setGravity(Gravity.CENTER);
-        status.setTextColor(Color.WHITE);
+        status.setTextColor(dark() ? 0xfff5f5f5 : 0xff171717);
         status.setTextSize(15);
         status.setMaxLines(4);
         status.setText(SpeechConfig.label(mode) + "\n正在听…");
         panel.addView(status, new LinearLayout.LayoutParams(0, -2, 1));
-        done = button("完成");
+        done = button("完成", true);
         done.setOnClickListener(v -> {
             if (pendingText != null) commit(pendingText);
             else stop();
@@ -136,12 +136,26 @@ final class DirectSpeech implements RecognitionListener {
         host.addView(panel, params);
     }
 
-    private Button button(String label) {
+    // This panel lives in the IME process. Only use host resources here.
+    private boolean dark() {
+        return (ime.getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    private Button button(String label, boolean primary) {
         Button b = new Button(ime, null, android.R.attr.borderlessButtonStyle);
         b.setText(label);
-        b.setTextColor(0xffb1f2e8);
-        b.setTextSize(15);
-        panel.addView(b, dp(78), dp(52));
+        int accent = dark() ? 0xff9bbfff : 0xff215dc5;
+        b.setTextColor(primary ? (dark() ? 0xff122848 : Color.WHITE) : accent);
+        GradientDrawable fill = new GradientDrawable();
+        fill.setColor(primary ? accent : Color.TRANSPARENT);
+        fill.setCornerRadius(dp(28));
+        b.setBackground(new android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(0x24000000), fill, null));
+        b.setTextSize(16);
+        b.setMinHeight(dp(48));
+        b.setPadding(dp(4), dp(4), dp(4), dp(4));
+        panel.addView(b, dp(76), -2);
         return b;
     }
 

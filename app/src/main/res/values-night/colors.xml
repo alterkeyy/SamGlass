@@ -1,4 +1,7 @@
 <resources>
-    <color name="bridge_primary">#AFC6FF</color>
-    <color name="bridge_on_primary">#152F60</color>
+    <color name="settings_text">#FAFAFA</color>
+    <color name="settings_detail">#B9B9BD</color>
+    <color name="settings_accent">#91B9FF</color>
+    <color name="settings_subtle">#292B31</color>
+    <color name="settings_danger">#FF918B</color>
 </resources>

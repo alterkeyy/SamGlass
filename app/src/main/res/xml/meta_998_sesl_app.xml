@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ThemeMetaData FormatVersion="1.3" GuideVersion="1.4">
+    <AppMetaData Name="SamGlass" TargetApi="21" TargetPackageName="io.github.batterSamKeyboard" VersionCode="1" VersionName="">
+        <Include RefName="SESL"/>
+    </AppMetaData>
+</ThemeMetaData>

@@ -6,7 +6,11 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
 
-import com.google.android.material.materialswitch.MaterialSwitch;
+import dev.oneuiproject.oneui.widget.BottomTabLayout;
+import dev.oneuiproject.oneui.widget.SwitchItemView;
+import dev.oneuiproject.oneui.widget.RoundedTabLayout;
+import dev.oneuiproject.oneui.widget.CardItemView;
+import dev.oneuiproject.oneui.layout.ToolbarLayout;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -23,16 +27,16 @@ import static org.junit.Assert.assertTrue;
 @Config(sdk = 34)
 public final class SettingsActivityTest {
     @Test
-    public void materialScreenLaunchesAndPausePersistsAfterRecreation() {
+    public void oneUiScreenLaunchesAndPausePersistsAfterRecreation() {
         try (var controller = Robolectric.buildActivity(SettingsActivity.class).setup()) {
             SettingsActivity activity = controller.get();
             View screen = activity.findViewById(android.R.id.content);
-            com.google.android.material.bottomnavigation.BottomNavigationView navigation =
+            BottomTabLayout navigation =
                     activity.findViewById(R.id.main_navigation);
-            navigation.setSelectedItemId(R.id.page_voice);
+            navigation.setSelectedItem(R.id.page_voice);
             assertNotNull(findText(screen, "语音输入替换"));
             assertFalse(findText(screen, "记录按钮资源 ID").isShown());
-            MaterialSwitch toggle = (MaterialSwitch) findText(screen, "替换三星语音输入");
+            SwitchItemView toggle = ancestor(findText(screen, "替换三星语音输入"), SwitchItemView.class);
             assertFalse(toggle.isChecked());
             toggle.performClick();
             android.content.SharedPreferences prefs = activity.getSharedPreferences(BridgeConfig.FILE, 0);
@@ -54,18 +58,18 @@ public final class SettingsActivityTest {
                 .putBoolean(BridgeConfig.ENABLED, true).putInt(ReturnSession.DELAY, 100).apply();
         try (var controller = Robolectric.buildActivity(SettingsActivity.class).setup()) {
             SettingsActivity activity = controller.get();
-            com.google.android.material.bottomnavigation.BottomNavigationView nav =
+            BottomTabLayout nav =
                     activity.findViewById(R.id.main_navigation);
-            nav.setSelectedItemId(R.id.page_voice);
+            nav.setSelectedItem(R.id.page_voice);
             View root = activity.findViewById(android.R.id.content);
             assertTrue(findText(root, "授权目标输入法") == null);
             assertTrue(findText(root, "无缝切换") == null);
             assertTrue(findText(root, "键盘回切").isShown());
-            MaterialSwitch system = (MaterialSwitch) findText(root, "系统框架自动切回三星");
+            SwitchItemView system = ancestor(findText(root, "系统框架自动切回三星"), SwitchItemView.class);
             assertFalse(system.isChecked());
             system.performClick();
             assertTrue(prefs.getBoolean(ReturnSession.ENABLED, false));
-            MaterialSwitch always = (MaterialSwitch) findText(root, "每次收起目标输入法都切回三星");
+            SwitchItemView always = ancestor(findText(root, "每次收起目标输入法都切回三星"), SwitchItemView.class);
             assertTrue(always.isShown());
             assertTrue(always.isChecked());
             always.performClick();
@@ -89,9 +93,9 @@ public final class SettingsActivityTest {
                 .putBoolean(BridgeConfig.PREVIEW_AUTO_START, true).apply();
         try (var controller = Robolectric.buildActivity(SettingsActivity.class).setup()) {
             SettingsActivity activity = controller.get();
-            com.google.android.material.bottomnavigation.BottomNavigationView nav =
+            BottomTabLayout nav =
                     activity.findViewById(R.id.main_navigation);
-            nav.setSelectedItemId(R.id.page_voice);
+            nav.setSelectedItem(R.id.page_voice);
             View row = activity.findViewById(R.id.keyboard_choice);
             assertTrue(row instanceof PreferenceRow);
             assertTrue(row.performClick());
@@ -106,7 +110,7 @@ public final class SettingsActivityTest {
             View options = sheet.findViewById(R.id.keyboard_options);
             assertNotNull(findText(options, "管理系统键盘"));
             View picker = findText(options, "每次询问");
-            assertTrue(((View) picker.getParent().getParent()).performClick());
+            assertTrue(ancestor(picker, PreferenceRow.class).performClick());
             assertEquals(BridgeConfig.PICKER, prefs.getString(BridgeConfig.TARGET, ""));
             assertFalse(prefs.getBoolean(BridgeConfig.PREVIEW_AUTO_START, true));
             assertFalse(sheet.isShowing());
@@ -117,23 +121,23 @@ public final class SettingsActivityTest {
         try (var controller = Robolectric.buildActivity(SettingsActivity.class).setup()) {
             SettingsActivity activity = controller.get();
             View root = activity.findViewById(android.R.id.content);
-            com.google.android.material.bottomnavigation.BottomNavigationView nav =
+            BottomTabLayout nav =
                     activity.findViewById(R.id.main_navigation);
             assertTrue(findText(root, "三星键盘应用信息").isShown());
             View about = findText(root, "设备与应用信息");
             assertTrue(about.isShown());
-            assertTrue(((View) about.getParent().getParent()).performClick());
+            assertTrue(ancestor(about, PreferenceRow.class).performClick());
             android.app.Dialog details = org.robolectric.shadows.ShadowDialog.getLatestDialog();
             assertNotNull(findText(details.getWindow().getDecorView(), activity.getPackageName()));
             details.dismiss();
             assertFalse(findText(root, "三星键盘词库").isShown());
             findText(root, "打开键盘预览").performClick();
-            assertEquals(R.id.page_home, nav.getSelectedItemId());
+            assertEquals(R.id.page_home, nav.getTabAt(nav.getSelectedTabPosition()).getId());
             org.robolectric.shadows.ShadowLooper.runUiThreadTasks();
             View editor = activity.findViewById(R.id.home_preview);
             assertTrue(editor.isShown());
             assertTrue(editor.hasFocus());
-            nav.setSelectedItemId(R.id.page_dictionary);
+            nav.setSelectedItem(R.id.page_dictionary);
             assertFalse(findText(root, "三星键盘应用信息").isShown());
             assertTrue(findText(root, "三星键盘词库").isShown());
         }
@@ -145,9 +149,9 @@ public final class SettingsActivityTest {
         prefs.edit().putString(SpeechConfig.MODE, SpeechConfig.SYSTEM).apply();
         try (var controller = Robolectric.buildActivity(SettingsActivity.class).setup()) {
             SettingsActivity activity = controller.get();
-            com.google.android.material.bottomnavigation.BottomNavigationView nav =
+            BottomTabLayout nav =
                     activity.findViewById(R.id.main_navigation);
-            nav.setSelectedItemId(R.id.page_voice);
+            nav.setSelectedItem(R.id.page_voice);
             View root = activity.findViewById(android.R.id.content);
             assertFalse(findText(root, "键盘回切").isShown());
             assertFalse(findText(root, "系统框架自动切回三星").isShown());
@@ -173,20 +177,40 @@ public final class SettingsActivityTest {
         }
     }
 
+    @Test public void oneUiShortcutsAndCornerTabsUpdateOnlyTheSelectedRegion() {
+        try (var controller = Robolectric.buildActivity(SettingsActivity.class).setup()) {
+            SettingsActivity activity = controller.get();
+            View root = activity.findViewById(android.R.id.content);
+            View shortcut = findText(root, "键盘美化");
+            assertTrue(ancestor(shortcut, CardItemView.class).isShown());
+            assertTrue(ancestor(shortcut, ToolbarLayout.class).isShown());
+            assertTrue(ancestor(shortcut, PreferenceRow.class).performClick());
+            assertTrue(findText(root, "圆角预览").isShown());
+            RoundedTabLayout regions = ancestor(findText(root, "底部"), RoundedTabLayout.class);
+            RoundedTabLayout modes = ancestor(findText(root, "四角独立"), RoundedTabLayout.class);
+            regions.selectTab(regions.getTabAt(2));
+            modes.selectTab(modes.getTabAt(2));
+            var prefs = ModuleConfig.prefs(activity);
+            assertEquals(2, prefs.getInt("cornerRegion", -1));
+            assertEquals(2, Corners.mode(prefs, "bottom"));
+            assertEquals(0, Corners.mode(prefs, "body"));
+        }
+    }
+
     @Test public void navigationSeparatesFeaturesAndRestoresPage() {
         try (var controller = Robolectric.buildActivity(SettingsActivity.class).setup()) {
             SettingsActivity activity = controller.get();
             View root = activity.findViewById(android.R.id.content);
-            com.google.android.material.bottomnavigation.BottomNavigationView nav =
+            BottomTabLayout nav =
                     activity.findViewById(R.id.main_navigation);
             assertTrue(findText(root, "运行环境").isShown());
             assertFalse(findText(root, "听写试用").isShown());
-            nav.setSelectedItemId(R.id.page_glass);
+            nav.setSelectedItem(R.id.page_glass);
             assertTrue(findText(root, "底部导航栏").isShown());
             assertFalse(findText(root, "搜狗细胞词库").isShown());
-            nav.setSelectedItemId(R.id.page_dictionary);
+            nav.setSelectedItem(R.id.page_dictionary);
             assertTrue(findText(root, "搜狗细胞词库").isShown());
-            nav.setSelectedItemId(R.id.page_voice);
+            nav.setSelectedItem(R.id.page_voice);
             controller.recreate();
             assertTrue(findText(controller.get().findViewById(android.R.id.content), "听写试用").isShown());
         }
@@ -194,7 +218,7 @@ public final class SettingsActivityTest {
 
     @Test
     @Config(qualifiers = "night")
-    public void darkConfigurationInflatesMaterialControls() {
+    public void darkConfigurationInflatesOneUiControls() {
         try (var controller = Robolectric.buildActivity(SettingsActivity.class).setup()) {
             SettingsActivity activity = controller.get();
             int night = activity.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
@@ -202,6 +226,14 @@ public final class SettingsActivityTest {
             assertNotNull(findText(activity.findViewById(android.R.id.content), "语音输入替换"));
             assertNotNull(findText(activity.findViewById(android.R.id.content), "听写试用"));
         }
+    }
+
+    private static <T extends View> T ancestor(View view, Class<T> type) {
+        while (view != null) {
+            if (type.isInstance(view)) return type.cast(view);
+            view = view.getParent() instanceof View parent ? parent : null;
+        }
+        throw new AssertionError("Missing " + type.getSimpleName());
     }
 
     private static View findText(View view, String label) {

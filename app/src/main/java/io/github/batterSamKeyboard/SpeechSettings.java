@@ -10,17 +10,17 @@ import android.speech.SpeechRecognizer;
 import android.text.InputType;
 import android.view.WindowManager;
 import android.widget.ArrayAdapter;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Spinner;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
-import com.google.android.material.materialswitch.MaterialSwitch;
-import com.google.android.material.textfield.TextInputEditText;
-import com.google.android.material.textfield.TextInputLayout;
+import androidx.appcompat.widget.AppCompatSpinner;
+
+import dev.oneuiproject.oneui.widget.SemToast;
+import dev.oneuiproject.oneui.widget.SwitchItemView;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -42,7 +42,7 @@ final class SpeechSettings {
 
     void select() {
         int checked = java.util.Arrays.asList(SpeechConfig.IDS).indexOf(mode());
-        new MaterialAlertDialogBuilder(activity).setTitle("语音输入方式")
+        new AlertDialog.Builder(activity).setTitle("语音输入方式")
                 .setSingleChoiceItems(SpeechConfig.LABELS, checked, (dialog, index) -> {
                     dialog.dismiss();
                     String next = SpeechConfig.IDS[index];
@@ -56,44 +56,45 @@ final class SpeechSettings {
 
     private int dp(int n) { return Math.round(n * activity.getResources().getDisplayMetrics().density); }
 
-    private TextInputEditText field(LinearLayout body, String name, String value, boolean sensitive) {
-        TextInputLayout layout = new TextInputLayout(activity, null,
-                com.google.android.material.R.attr.textInputOutlinedStyle);
-        layout.setHint(name);
-        layout.setBoxCornerRadii(dp(14), dp(14), dp(14), dp(14));
-        TextInputEditText input = new TextInputEditText(layout.getContext());
+    private EditText field(LinearLayout body, String name, String value, boolean sensitive) {
+        TextView label = new TextView(activity);
+        label.setText(name);
+        label.setTextColor(activity.getColor(R.color.settings_detail));
+        OneUi.inset(body, label, 3);
+        EditText input = OneUi.editor(body, "", false);
+        input.setId(android.view.View.generateViewId());
+        label.setLabelFor(input.getId());
         input.setSingleLine();
+        input.setContentDescription(name);
         input.setSaveEnabled(false);
         input.setImportantForAutofill(android.view.View.IMPORTANT_FOR_AUTOFILL_NO);
         if (sensitive) {
             input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
             input.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
-            layout.setEndIconMode(TextInputLayout.END_ICON_PASSWORD_TOGGLE);
+            androidx.appcompat.widget.AppCompatCheckBox reveal = new androidx.appcompat.widget.AppCompatCheckBox(activity);
+            reveal.setText("显示密钥");
+            reveal.setSaveEnabled(false);
+            reveal.setOnCheckedChangeListener((button, visible) -> {
+                int cursor = input.getSelectionEnd();
+                input.setTransformationMethod(visible ? null : android.text.method.PasswordTransformationMethod.getInstance());
+                if (cursor >= 0) input.setSelection(cursor);
+            });
+            OneUi.inset(body, reveal, 0);
         }
         input.setText(value);
-        layout.addView(input);
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
-        params.topMargin = dp(12);
-        body.addView(layout, params);
         return input;
     }
 
-    private MaterialSwitch toggle(LinearLayout body, String title, boolean initial) {
-        MaterialSwitch control = new MaterialSwitch(activity);
-        control.setText(title);
-        control.setMinHeight(dp(52));
-        control.setSwitchPadding(dp(12));
-        control.setTextSize(16);
-        control.setChecked(initial);
-        body.addView(control);
-        return control;
+    private SwitchItemView toggle(LinearLayout body, String title, boolean initial) {
+        return OneUi.toggle(body, title, initial);
     }
 
     private Spinner options(LinearLayout body, List<String> labels, int selected) {
-        Spinner spinner = new Spinner(activity, Spinner.MODE_DIALOG);
+        Spinner spinner = new AppCompatSpinner(activity, Spinner.MODE_DIALOG);
         spinner.setAdapter(new ArrayAdapter<>(activity, android.R.layout.simple_spinner_dropdown_item, labels));
         spinner.setSelection(Math.max(0, selected));
-        body.addView(spinner, -1, dp(56));
+        spinner.setMinimumHeight(dp(56));
+        OneUi.inset(body, spinner, 2);
         return spinner;
     }
 
@@ -104,10 +105,10 @@ final class SpeechSettings {
         ScrollView scroll = new ScrollView(activity);
         LinearLayout body = new LinearLayout(activity);
         body.setOrientation(LinearLayout.VERTICAL);
-        body.setPadding(dp(22), dp(8), dp(22), dp(8));
+        body.setPadding(0, dp(8), 0, dp(8));
         scroll.addView(body);
         TextView note = new TextView(activity);
-        body.addView(note);
+        OneUi.inset(body, note, 8);
         List<String> services = new ArrayList<>(), names = new ArrayList<>();
         if (system) {
             if (Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(activity)) {
@@ -123,7 +124,7 @@ final class SpeechSettings {
                 names.add(info.loadLabel(activity.getPackageManager()).toString());
             }
             if (services.isEmpty()) {
-                new MaterialAlertDialogBuilder(activity).setTitle("没有可用的手机语音服务")
+                new AlertDialog.Builder(activity).setTitle("没有可用的手机语音服务")
                         .setMessage("未检测到其他可用的语音识别引擎。请先安装或启用系统识别服务，也可以选择云端识别。")
                         .setNegativeButton("取消", null)
                         .setPositiveButton("恢复三星原生语音", (d, i) -> useSamsung.run()).show();
@@ -137,23 +138,23 @@ final class SpeechSettings {
         Spinner service = system ? options(body, names, services.indexOf(local.getString("service", ""))) : null;
         Spinner region = qwen ? options(body, java.util.Arrays.asList("地域 · 北京", "地域 · 新加坡"),
                 local.getBoolean("international", false) ? 1 : 0) : null;
-        TextInputEditText endpoint = custom ? field(body, "转写接口完整地址",
+        EditText endpoint = custom ? field(body, "转写接口完整地址",
                 local.getString("openai.url", SpeechConfig.DEFAULT_URL), false) : null;
-        TextInputEditText model = custom ? field(body, "模型", local.getString("openai.model", "whisper-1"), false) : null;
-        TextInputEditText key = system ? null : field(body, "API Key", "", true);
+        EditText model = custom ? field(body, "模型", local.getString("openai.model", "whisper-1"), false) : null;
+        EditText key = system ? null : field(body, "API Key", "", true);
         if (!system) {
             TextView info = new TextView(activity);
             info.setText("密钥在本机加密保存。留空沿用该服务和地址已保存的密钥。");
-            body.addView(info);
+            OneUi.inset(body, info, 6);
         }
-        TextInputEditText language = SpeechConfig.DEEPSEEK.equals(mode) ? null : field(body,
+        EditText language = SpeechConfig.DEEPSEEK.equals(mode) ? null : field(body,
                 SpeechConfig.DOUBAO.equals(mode) ? "语言 · 如 zh-CN，留空自动" : "语言 · 如 zh、en，留空自动",
                 local.getString(mode + ".language", ""), false);
-        TextInputEditText duration = field(body, "最长录音时长 · 5–60 秒",
+        EditText duration = field(body, "最长录音时长 · 5–60 秒",
                 Integer.toString(bridge.getInt("duration", 30)), false);
         duration.setInputType(InputType.TYPE_CLASS_NUMBER);
-        MaterialSwitch confirm = toggle(body, "识别后确认再插入", bridge.getBoolean("confirm", false));
-        AlertDialog dialog = new MaterialAlertDialogBuilder(activity).setTitle(SpeechConfig.label(mode))
+        SwitchItemView confirm = toggle(body, "识别后确认再插入", bridge.getBoolean("confirm", false));
+        AlertDialog dialog = new AlertDialog.Builder(activity).setTitle(SpeechConfig.label(mode))
                 .setView(scroll).setNegativeButton("取消", null).setPositiveButton("保存并使用", null)
                 .setNeutralButton(system ? null : "删除密钥", null).create();
         if (dialog.getWindow() != null) dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
@@ -207,15 +208,15 @@ final class SpeechSettings {
         });
     }
 
-    private static String value(TextInputEditText input) {
+    private static String value(EditText input) {
         return input.getText().toString().trim();
     }
 
-    private static String secretId(String mode, Spinner region, TextInputEditText endpoint) {
+    private static String secretId(String mode, Spinner region, EditText endpoint) {
         boolean international = region != null && region.getSelectedItemPosition() == 1;
         String url = SpeechConfig.url(mode, international, endpoint == null ? "" : value(endpoint));
         return SpeechConfig.secretId(mode, international, url);
     }
 
-    private void toast(String text) { Toast.makeText(activity, text, Toast.LENGTH_SHORT).show(); }
+    private void toast(String text) { SemToast.makeText(activity, text, android.widget.Toast.LENGTH_SHORT).show(); }
 }

@@ -1,1 +1,9 @@
-<resources><string name="module_description">三星键盘玻璃主题、搜狗细胞词库和语音切换</string></resources>
+<resources>
+    <string name="module_description">三星键盘玻璃主题、搜狗细胞词库和语音切换</string>
+    <string name="tab_home">首页</string>
+    <string name="tab_glass">美化</string>
+    <string name="tab_dictionary">词库</string>
+    <string name="tab_voice">语音输入</string>
+    <string name="scope_keyboard">请在 LSPosed 中授权三星键盘。</string>
+    <string name="corner_value">%1$s  %2$d dp</string>
+</resources>
