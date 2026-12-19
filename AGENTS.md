@@ -21,6 +21,14 @@ SamGlass 是三星键盘的 LSPosed API 102 模块，提供玻璃主题、细胞
 
 安装后，在 LSPosed 中启用模块，勾选三星键盘（`com.samsung.android.honeyboard`），再重启键盘进程。按 `README.md` 选择目标输入法并开启语音替换。
 
+## 本地正式签名与覆盖安装
+
+真机已安装 GitHub Release 时，本地验机使用同一正式签名。先检查 `~/.local/share/SamGlass/signing/` 下的 `SamGlass.jks`、`store.pass`、`key.pass` 和 `cert.sha256`。即使 Gradle 未配置签名环境变量，也要检查此目录。密钥和密码文件留在仓库外，禁止打印、提交或上传其内容。
+
+1. 运行 `./gradlew :app:assembleRelease`，按 `.github/workflows/release.yml` 先用 `zipalign` 对齐未签名 APK，再用 `apksigner sign` 签名。通过 `--ks-pass file:路径` 和 `--key-pass file:路径` 指定密码文件，保持 Debug 使用独立签名。
+2. 用 `apksigner verify --verbose --print-certs` 验证签名。签名证书 SHA-256 应与 `cert.sha256` 及已安装正式包一致。确认包名相同、版本码不降低后，用 `adb install -r` 覆盖安装。签名不匹配时保留原应用和数据，不卸载重装。
+3. 用 `adb shell pm path io.github.batterSamKeyboard` 找到已安装的 APK，将文件 SHA-256 与本次安装的 APK 比对。相同证书不代表本地和远端构建的 APK 文件哈希相同。更新模块后重启两个输入法进程，单独验证实际键盘行为。
+
 ## 编码规范
 
 遵循现有 Java 17 代码风格。使用四个空格缩进，左花括号与声明同行。类名用 `UpperCamelCase`，方法和字段用 `lowerCamelCase`，常量用 `UPPER_SNAKE_CASE`。Android 资源文件名使用小写字母和下划线。
