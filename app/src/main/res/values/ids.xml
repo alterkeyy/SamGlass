@@ -4,6 +4,8 @@
     <item type="id" name="page_dictionary"/>
     <item type="id" name="page_voice"/>
     <item type="id" name="main_navigation"/>
+    <item type="id" name="refresh_connection"/>
+    <item type="id" name="floating_dock"/>
     <item type="id" name="keyboard_choice"/>
     <item type="id" name="keyboard_options"/>
     <item type="id" name="home_preview"/>

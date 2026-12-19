@@ -42,7 +42,7 @@ final class SpeechSettings {
 
     void select() {
         int checked = java.util.Arrays.asList(SpeechConfig.IDS).indexOf(mode());
-        new AlertDialog.Builder(activity).setTitle("语音输入方式")
+        OneUi.dialog(activity).setTitle("语音输入方式")
                 .setSingleChoiceItems(SpeechConfig.LABELS, checked, (dialog, index) -> {
                     dialog.dismiss();
                     String next = SpeechConfig.IDS[index];
@@ -124,7 +124,7 @@ final class SpeechSettings {
                 names.add(info.loadLabel(activity.getPackageManager()).toString());
             }
             if (services.isEmpty()) {
-                new AlertDialog.Builder(activity).setTitle("没有可用的手机语音服务")
+                OneUi.dialog(activity).setTitle("没有可用的手机语音服务")
                         .setMessage("未检测到其他可用的语音识别引擎。请先安装或启用系统识别服务，也可以选择云端识别。")
                         .setNegativeButton("取消", null)
                         .setPositiveButton("恢复三星原生语音", (d, i) -> useSamsung.run()).show();
@@ -154,7 +154,7 @@ final class SpeechSettings {
                 Integer.toString(bridge.getInt("duration", 30)), false);
         duration.setInputType(InputType.TYPE_CLASS_NUMBER);
         SwitchItemView confirm = toggle(body, "识别后确认再插入", bridge.getBoolean("confirm", false));
-        AlertDialog dialog = new AlertDialog.Builder(activity).setTitle(SpeechConfig.label(mode))
+        AlertDialog dialog = OneUi.dialog(activity).setTitle(SpeechConfig.label(mode))
                 .setView(scroll).setNegativeButton("取消", null).setPositiveButton("保存并使用", null)
                 .setNeutralButton(system ? null : "删除密钥", null).create();
         if (dialog.getWindow() != null) dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);

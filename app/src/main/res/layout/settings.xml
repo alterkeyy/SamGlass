@@ -13,10 +13,4 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         app:layout_location="main_content"/>
-    <dev.oneuiproject.oneui.widget.BottomTabLayout
-        android:id="@id/main_navigation"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        app:layout_location="footer"
-        app:menu="@menu/settings_tabs"/>
 </dev.oneuiproject.oneui.layout.ToolbarLayout>

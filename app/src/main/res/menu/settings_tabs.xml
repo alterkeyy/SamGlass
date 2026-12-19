@@ -2,5 +2,5 @@
     <item android:id="@id/page_home" android:icon="@drawable/nav_home" android:title="@string/tab_home"/>
     <item android:id="@id/page_glass" android:icon="@drawable/nav_glass" android:title="@string/tab_glass"/>
     <item android:id="@id/page_dictionary" android:icon="@drawable/nav_book" android:title="@string/tab_dictionary"/>
-    <item android:id="@id/page_voice" android:icon="@drawable/nav_mic" android:title="@string/tab_voice"/>
+    <item android:id="@id/page_voice" android:icon="@drawable/nav_mic" android:title="@string/tab_voice_short"/>
 </menu>

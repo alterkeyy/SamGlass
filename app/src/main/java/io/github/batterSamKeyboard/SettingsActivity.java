@@ -15,6 +15,7 @@ import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageButton;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -355,7 +356,22 @@ public final class SettingsActivity extends AppCompatActivity {
         }
         lastImeHeight = height;
         if (height > 0) screen.setExpanded(false, false);
-        navigation.setVisibility(height > 0 ? View.GONE : View.VISIBLE);
+        for (LinearLayout body : sections) {
+            if (body != null) body.setPadding(0, 0, 0, dp(height > 0 ? 24 : 96));
+        }
+        dock.setVisibility(height > 0 ? View.GONE : View.VISIBLE);
+        dockFade.setVisibility(dock.getVisibility());
+        if (dockFade.getLayoutParams().height != bottom + dp(104)) {
+            dockFade.getLayoutParams().height = bottom + dp(104);
+            dockFade.requestLayout();
+        }
+        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) dock.getLayoutParams();
+        int dockBottom = bottom + dp(12);
+        if (params.bottomMargin != dockBottom || params.leftMargin != screen.getPaddingLeft() + dp(14)
+                || params.rightMargin != screen.getPaddingRight() + dp(14)) {
+            params.setMargins(screen.getPaddingLeft() + dp(14), 0, screen.getPaddingRight() + dp(14), dockBottom);
+            dock.setLayoutParams(params);
+        }
         screen.setPadding(screen.getPaddingLeft(), screen.getPaddingTop(), screen.getPaddingRight(),
                 height > 0 ? 0 : bottom);
         for (ImeScrollView scroll : scrolls) {
@@ -386,7 +402,8 @@ public final class SettingsActivity extends AppCompatActivity {
     }
 
     private View createScreen() {
-        android.widget.FrameLayout canvas = new android.widget.FrameLayout(this);
+        FrameLayout canvas = new FrameLayout(this);
+        canvas.setClipChildren(false);
         screen = (ToolbarLayout) getLayoutInflater().inflate(R.layout.settings, canvas, false);
         canvas.addView(screen);
         if (android.os.Build.VERSION.SDK_INT >= 30) {
@@ -404,15 +421,34 @@ public final class SettingsActivity extends AppCompatActivity {
             screen.setExpanded(false, false);
         }
         toolbar = screen.getToolbar();
-        android.widget.FrameLayout pages = screen.findViewById(R.id.settings_pages);
-        navigation = screen.findViewById(R.id.main_navigation);
+        FrameLayout pages = screen.findViewById(R.id.settings_pages);
+        dockFade = new View(this);
+        int fadeColor = getColor(R.color.dock_fade);
+        dockFade.setBackground(new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{fadeColor & 0x00ffffff, (fadeColor & 0x00ffffff) | 0x55000000, fadeColor}));
+        canvas.addView(dockFade, new FrameLayout.LayoutParams(-1, dp(104), Gravity.BOTTOM));
+        dock = new FloatingDock(this, screen);
+        dock.setId(R.id.floating_dock);
+        FrameLayout.LayoutParams position = new FrameLayout.LayoutParams(-1, dp(64),
+                Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        position.setMargins(dp(14), 0, dp(14), dp(12));
+        canvas.addView(dock, position);
+        navigation = dock.findViewById(R.id.main_navigation);
+        screen.getViewTreeObserver().addOnScrollChangedListener(dock::refreshGlass);
         for (int i = 0; i < tabs.length; i++) {
             ImeScrollView scroll = new ImeScrollView(this);
             scroll.setVisibility(i == 0 ? View.VISIBLE : View.GONE);
             pages.addView(scroll);
             LinearLayout body = new LinearLayout(this);
             body.setOrientation(LinearLayout.VERTICAL);
-            body.setPadding(0, 0, 0, dp(24));
+            body.setPadding(0, 0, 0, dp(96));
+            scroll.setOnScrollChangeListener((androidx.core.widget.NestedScrollView.OnScrollChangeListener)
+                    (view, x, y, oldX, oldY) -> {
+                        if (view == scrolls[page] && lastImeHeight == 0) {
+                            dock.onScroll(y, y - oldY, !view.canScrollVertically(1));
+                        }
+                    });
             body.setFocusableInTouchMode(true);
             scroll.addView(body);
             sections[i] = body;
@@ -443,6 +479,7 @@ public final class SettingsActivity extends AppCompatActivity {
         }
         page = index;
         scrolls[page].setVisibility(View.VISIBLE);
+        dock.showPage(index);
         if (refreshButton != null) refreshButton.setVisibility(page == 0 ? View.VISIBLE : View.GONE);
         screen.setTitle(page == 0 ? "SamGlass" : getString(tabs[page]));
         if (page != 0) screen.setExpanded(false, false);
@@ -452,6 +489,8 @@ public final class SettingsActivity extends AppCompatActivity {
     private final int[] tabs = {R.string.tab_home, R.string.tab_glass, R.string.tab_dictionary, R.string.tab_voice};
     private final ImeScrollView[] scrolls = new ImeScrollView[4];
     private final LinearLayout[] sections = new LinearLayout[4];
+    private View dockFade;
+    private FloatingDock dock;
     private BottomTabLayout navigation;
     private Toolbar toolbar;
     private ImageButton refreshButton;
@@ -483,29 +522,19 @@ public final class SettingsActivity extends AppCompatActivity {
         panel.addView(state);
         ImageButton refresh = new ImageButton(this, null, androidx.appcompat.R.attr.actionButtonStyle);
         refresh.setImageDrawable(OneUi.icon(this, R.drawable.ic_refresh, getColor(R.color.settings_text)));
-        refresh.setContentDescription("刷新连接");
+        refresh.setId(R.id.refresh_connection);
+        refresh.setContentDescription(getString(R.string.refresh_connection));
         refresh.setOnClickListener(v -> probe());
         toolbar.addView(refresh, new androidx.appcompat.widget.Toolbar.LayoutParams(dp(48), dp(48),
                 Gravity.END | Gravity.CENTER_VERTICAL));
         refreshButton = refresh;
-        LinearLayout overview = addCard("功能状态");
-        int[] icons = {R.drawable.nav_glass, R.drawable.nav_book, R.drawable.nav_mic};
-        String[] names = {"键盘美化", "词库调整", "语音输入"};
-        for (int i = 0; i < shortcuts.length; i++) {
-            int tab = i + 1;
-            PreferenceRow row = new PreferenceRow(this, names[i], icons[i], R.drawable.ic_arrow);
-            row.setOnClickListener(v -> selectPage(tab));
-            row.item.setShowTopDivider(i > 0);
-            shortcuts[i] = row;
-            overview.addView(row);
-        }
         LinearLayout inline = new LinearLayout(this);
         inline.setOrientation(LinearLayout.VERTICAL);
-        overview.addView(inline);
+        panel.addView(inline);
         homeInput = previewField(inline, "首页试写");
         homeInput.setId(R.id.home_preview);
         inline.setVisibility(View.GONE);
-        Button preview = addButton(overview, "打开键盘预览", true, () -> {
+        Button preview = addButton(panel, "打开键盘预览", true, () -> {
             inline.setVisibility(View.VISIBLE);
             homeInput.post(() -> {
                 if (page == 0 && homeInput.requestFocusFromTouch()) {
@@ -517,6 +546,17 @@ public final class SettingsActivity extends AppCompatActivity {
             preview.setVisibility(focused ? View.GONE : View.VISIBLE);
             if (!focused) inline.setVisibility(View.GONE);
         });
+        LinearLayout overview = addCard("功能状态");
+        int[] icons = {R.drawable.nav_glass, R.drawable.nav_book, R.drawable.nav_mic};
+        String[] names = {"键盘美化", "词库调整", "语音输入"};
+        for (int i = 0; i < shortcuts.length; i++) {
+            int tab = i + 1;
+            PreferenceRow row = new PreferenceRow(this, names[i], icons[i], R.drawable.ic_arrow);
+            row.setOnClickListener(v -> selectPage(tab));
+            row.item.setShowTopDivider(i > 0);
+            shortcuts[i] = row;
+            overview.addView(row);
+        }
         LinearLayout device = addCard("运行环境");
         PreferenceRow appInfo = new PreferenceRow(this, "三星键盘应用信息", R.drawable.ic_keyboard, R.drawable.ic_arrow);
         appInfo.summary(version(BridgeConfig.SAMSUNG));
@@ -547,7 +587,7 @@ public final class SettingsActivity extends AppCompatActivity {
         addText(info, getPackageName(), BODY).setTextIsSelectable(true);
         android.widget.ScrollView scroll = new android.widget.ScrollView(this);
         scroll.addView(info);
-        new AlertDialog.Builder(this)
+        OneUi.dialog(this)
                 .setTitle("设备与应用信息").setView(scroll).setPositiveButton("完成", null).show();
     }
 
@@ -794,11 +834,11 @@ public final class SettingsActivity extends AppCompatActivity {
         });
     }
 
-    private androidx.appcompat.app.AlertDialog wordDialog;
+    private AlertDialog wordDialog;
 
     private void showWords(String title, String text) {
         if (isFinishing() || isDestroyed() || !previewActive || page != 2) return;
-        wordDialog = new AlertDialog.Builder(this)
+        wordDialog = OneUi.dialog(this)
                 .setTitle(title).setMessage(text).setPositiveButton("关闭", null).create();
         if (wordDialog.getWindow() != null) wordDialog.getWindow().addFlags(
                 android.view.WindowManager.LayoutParams.FLAG_SECURE);
@@ -837,7 +877,7 @@ public final class SettingsActivity extends AppCompatActivity {
                         runOnUiThread(() -> notifyUser("无法预览此格式的词库"));
                     }
                 }, "SamGlass-read").start());
-                Button remove = addButton(rows, "移除 " + name, false, () -> new AlertDialog.Builder(this)
+                Button remove = addButton(rows, "移除 " + name, false, () -> OneUi.dialog(this)
                         .setTitle("移除 " + name + "？").setMessage("只移除导入副本，保留原始文件。")
                         .setNegativeButton("取消", null).setPositiveButton("移除", (dialog, which) -> {
                             items.remove(index);

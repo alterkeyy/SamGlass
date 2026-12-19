@@ -2,15 +2,21 @@ package io.github.batterSamKeyboard;
 
 import android.content.Context;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.InsetDrawable;
+import android.os.Build;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.view.Window;
+import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
 
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.widget.AppCompatEditText;
 import androidx.appcompat.widget.SeslSeekBar;
 import androidx.core.content.ContextCompat;
@@ -64,6 +70,34 @@ final class OneUi {
             listener.accept(checked);
             return kotlin.Unit.INSTANCE;
         });
+    }
+
+    static GradientDrawable panel(Context context, int radius) {
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(context.getColor(R.color.dock_panel));
+        shape.setCornerRadius(dp(context, radius));
+        shape.setStroke(dp(context, 1), context.getColor(R.color.dock_rim));
+        return shape;
+    }
+
+    static AlertDialog.Builder dialog(Context context) {
+        return new AlertDialog.Builder(context) {
+            @Override public AlertDialog create() {
+                AlertDialog dialog = super.create();
+                Window window = dialog.getWindow();
+                if (window == null) return dialog;
+                GradientDrawable shape = panel(context, 32);
+                if (Build.VERSION.SDK_INT >= 31
+                        && context.getSystemService(WindowManager.class).isCrossWindowBlurEnabled()) {
+                    window.setBackgroundBlurRadius(dp(context, 20));
+                    shape.setAlpha(235);
+                }
+                window.setBackgroundDrawable(new InsetDrawable(shape, dp(context, 10)));
+                window.setDimAmount(0.32f);
+                window.setElevation(dp(context, 12));
+                return dialog;
+            }
+        };
     }
 
     static Button action(LinearLayout parent, String title, boolean primary, Runnable command) {

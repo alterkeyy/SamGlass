@@ -197,6 +197,59 @@ public final class SettingsActivityTest {
         }
     }
 
+    @Test @Config(qualifiers = "w1024dp-h768dp-land")
+    public void floatingDockIsCenteredAndHidesWhenKeyboardOpens() {
+        try (var controller = Robolectric.buildActivity(SettingsActivity.class).setup()) {
+            SettingsActivity activity = controller.get();
+            FloatingDock dock = activity.findViewById(R.id.floating_dock);
+            ViewGroup canvas = (ViewGroup) dock.getParent();
+            int width = OneUi.dp(activity, 1024);
+            canvas.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(OneUi.dp(activity, 768), View.MeasureSpec.EXACTLY));
+            canvas.layout(0, 0, width, canvas.getMeasuredHeight());
+            assertTrue(dock.getWidth() > 0 && dock.getWidth() <= OneUi.dp(activity, 386));
+            assertEquals(width / 2, (dock.getLeft() + dock.getRight()) / 2, 1);
+            assertEquals(1, dock.getChildCount());
+            assertEquals(dock.getWidth(), dock.getChildAt(0).getWidth());
+            View refresh = activity.findViewById(R.id.refresh_connection);
+            assertTrue(refresh.isShown());
+            assertEquals(android.view.Gravity.END | android.view.Gravity.CENTER_VERTICAL,
+                    ((androidx.appcompat.widget.Toolbar.LayoutParams) refresh.getLayoutParams()).gravity);
+            assertTrue(refresh.performClick());
+            BottomTabLayout tabs = activity.findViewById(R.id.main_navigation);
+            assertEquals(4, tabs.getTabCount());
+            tabs.setSelectedItem(R.id.page_voice);
+            assertFalse(refresh.isShown());
+            canvas.dispatchApplyWindowInsets(new android.view.WindowInsets.Builder()
+                    .setInsets(android.view.WindowInsets.Type.ime(), android.graphics.Insets.of(0, 0, 0, 480)).build());
+            assertEquals(View.GONE, dock.getVisibility());
+            canvas.dispatchApplyWindowInsets(new android.view.WindowInsets.Builder()
+                    .setInsets(android.view.WindowInsets.Type.navigationBars(), android.graphics.Insets.of(0, 0, 0, 40)).build());
+            assertEquals(View.VISIBLE, dock.getVisibility());
+            assertEquals(40 + OneUi.dp(activity, 12), ((ViewGroup.MarginLayoutParams) dock.getLayoutParams()).bottomMargin);
+            assertEquals(R.id.page_voice, tabs.getTabAt(tabs.getSelectedTabPosition()).getId());
+            tabs.setSelectedItem(R.id.page_home);
+            assertTrue(refresh.isShown());
+        }
+    }
+
+    @Test @Config(qualifiers = "w320dp-h640dp", fontScale = 1.5f)
+    public void narrowDockKeepsAllTabsAndHomeRefresh() {
+        try (var controller = Robolectric.buildActivity(SettingsActivity.class).setup()) {
+            SettingsActivity activity = controller.get();
+            FloatingDock dock = activity.findViewById(R.id.floating_dock);
+            dock.measure(View.MeasureSpec.makeMeasureSpec(OneUi.dp(activity, 292), View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(OneUi.dp(activity, 64), View.MeasureSpec.EXACTLY));
+            dock.layout(0, 0, dock.getMeasuredWidth(), dock.getMeasuredHeight());
+            assertEquals(1, dock.getChildCount());
+            assertTrue(activity.findViewById(R.id.refresh_connection).isShown());
+            BottomTabLayout tabs = activity.findViewById(R.id.main_navigation);
+            assertEquals(4, tabs.getTabCount());
+            tabs.setSelectedItem(R.id.page_dictionary);
+            assertTrue(findText(activity.findViewById(android.R.id.content), "搜狗细胞词库").isShown());
+        }
+    }
+
     @Test public void navigationSeparatesFeaturesAndRestoresPage() {
         try (var controller = Robolectric.buildActivity(SettingsActivity.class).setup()) {
             SettingsActivity activity = controller.get();

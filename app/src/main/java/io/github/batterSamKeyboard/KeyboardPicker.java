@@ -68,6 +68,13 @@ final class KeyboardPicker extends BottomSheetDialog {
         footer.topMargin = dp(16);
         items.addView(settings, footer);
         setContentView(scroll);
+        View sheet = findViewById(com.google.android.material.R.id.design_bottom_sheet);
+        if (sheet != null) {
+            sheet.setBackground(OneUi.panel(theme, 32));
+            sheet.setClipToOutline(true);
+            sheet.setElevation(dp(10));
+        }
+        getBehavior().setMaxWidth(dp(520));
         getBehavior().setState(BottomSheetBehavior.STATE_EXPANDED);
     }
 

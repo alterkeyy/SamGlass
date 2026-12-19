@@ -4,4 +4,11 @@
     <color name="settings_accent">#91B9FF</color>
     <color name="settings_subtle">#292B31</color>
     <color name="settings_danger">#FF918B</color>
+    <color name="dock_base">#27282C</color>
+    <color name="dock_rim">#38FFFFFF</color>
+    <color name="dock_selected">#30FFFFFF</color>
+    <color name="dock_active">#FFFFFF</color>
+    <color name="dock_idle">#B4B6BF</color>
+    <color name="dock_fade">#000000</color>
+    <color name="dock_panel">#222327</color>
 </resources>
