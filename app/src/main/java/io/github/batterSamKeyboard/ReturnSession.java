@@ -19,7 +19,7 @@ final class ReturnSession {
     private long started;
 
     static boolean supported(String id) {
-        return id != null && CHATTERFLY.equals(BridgeConfig.imePackage(id));
+        return id != null && !id.endsWith("/") && !BridgeConfig.PICKER.equals(id) && BridgeConfig.canRoute(true, id);
     }
 
     static boolean isHandoff(String from, String to) {

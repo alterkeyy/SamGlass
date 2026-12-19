@@ -8,6 +8,15 @@ public class ReturnSessionTest {
     private static final String TARGET = ReturnSession.CHATTERFLY + "/.service.AndroidIME";
     private final ReturnSession session = new ReturnSession();
 
+    @Test public void acceptsOtherFixedKeyboardsButNeverSamsungOrPicker() {
+        String other = "other.keyboard/.VoiceService";
+        session.begin(SAMSUNG, other, 0);
+        assertEquals(SAMSUNG, session.take(other, other, 1));
+        assertFalse(ReturnSession.supported(SAMSUNG));
+        assertFalse(ReturnSession.supported(BridgeConfig.PICKER));
+        assertFalse(ReturnSession.supported(null));
+    }
+
     @Test public void automaticSwitchCanBeClaimedOnlyOnce() {
         assertNull(session.take(TARGET, TARGET, 0));
         session.begin(SAMSUNG, TARGET, 100);

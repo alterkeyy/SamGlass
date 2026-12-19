@@ -79,7 +79,7 @@ public final class DictationProvider extends ContentProvider {
             return result;
         }
         if (ReturnSession.BEGIN.equals(method) || ReturnSession.TAKE.equals(method)) {
-            if (!config.getBoolean(ReturnSession.ENABLED, true) || !config.getBoolean(BridgeConfig.ENABLED, false)
+            if (!config.getBoolean(ReturnSession.ENABLED, true) || !config.getBoolean(BridgeConfig.ENABLED, true)
                     || !ReturnSession.supported(target)) return result;
             String active = Settings.Secure.getString(context.getContentResolver(), Settings.Secure.DEFAULT_INPUT_METHOD);
             long now = SystemClock.elapsedRealtime();

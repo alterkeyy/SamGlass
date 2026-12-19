@@ -189,7 +189,7 @@ public final class SettingsActivity extends AppCompatActivity {
         if (selectedTarget.isEmpty()) {
             selectedTarget = BridgeConfig.PICKER;
             for (InputMethodInfo info : targets) {
-                if (info.getPackageName().equals("com.tencent.chatterfly.input")) selectedTarget = info.getId();
+                if (info.getPackageName().equals(ReturnSession.CHATTERFLY)) selectedTarget = info.getId();
             }
         }
         displayTarget();
@@ -293,7 +293,7 @@ public final class SettingsActivity extends AppCompatActivity {
             displayStatus();
         });
         returnHint = addText(returnOptions, "", BODY);
-        addButton(returnOptions, "授权 Chatterfly", false, () -> ((App) getApplication()).requestChatterflyScope());
+        addButton(returnOptions, "授权目标输入法", false, () -> ((App) getApplication()).requestTargetScope(selectedTarget));
         grantReturn = returnOptions.getChildAt(returnOptions.getChildCount() - 1);
         delayOptions = new LinearLayout(this);
         delayOptions.setOrientation(LinearLayout.VERTICAL);
@@ -344,15 +344,16 @@ public final class SettingsActivity extends AppCompatActivity {
         speechOptions.summary(preferences.getInt("duration", 30) + " 秒 · "
                 + (preferences.getBoolean("confirm", false) ? "确认后插入" : "识别后自动插入"));
         targetRow.setVisibility(direct ? View.GONE : View.VISIBLE);
-        boolean chatter = !direct && ReturnSession.supported(selectedTarget);
-        backSettings.setVisibility(chatter ? View.VISIBLE : View.GONE);
+        boolean fixedTarget = !direct && ReturnSession.supported(selectedTarget);
+        backSettings.setVisibility(fixedTarget ? View.VISIBLE : View.GONE);
         returnOptions.setVisibility(autoReturn.isChecked() ? View.VISIBLE : View.GONE);
         delayOptions.setVisibility(keepOpen.isChecked() ? View.GONE : View.VISIBLE);
-        grantReturn.setVisibility(App.chatterflyScope ? View.GONE : View.VISIBLE);
-        returnHint.setText(App.chatterflyScope
+        boolean granted = App.grantedScope.contains(BridgeConfig.imePackage(selectedTarget));
+        grantReturn.setVisibility(granted ? View.GONE : View.VISIBLE);
+        returnHint.setText(granted
                 ? (keepOpen.isChecked() ? "返回时保持键盘展开，继续在原处打字。"
                         : "按返回后键盘收起，下次输入使用三星键盘。")
-                : "请在 LSPosed 中授权 Chatterfly 并重启它。手动打开的键盘不受影响。");
+                : "请在 LSPosed 中授权目标输入法并重启它。手动打开的键盘不受影响。");
         if (!enabled.isChecked()) {
             status.setText("开启后，长按空格使用下方选定的语音输入方式。");
         } else if (!App.connected) {

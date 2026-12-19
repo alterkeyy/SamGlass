@@ -12,12 +12,11 @@ import android.view.inputmethod.InputMethodManager;
 
 /** Runs only in the target IME, with the user's LSPosed scope grant. */
 final class ReturnHook {
-    private final Handler main = new Handler(Looper.getMainLooper());
     private final SharedPreferences prefs;
     private InputMethodService owner;
     private String source;
     private String target;
-    private final Runnable finish = this::finishReturn;
+    private final PendingReturn pending = new PendingReturn(this::finishReturn);
 
     ReturnHook(SharedPreferences prefs) {
         this.prefs = prefs;
@@ -32,9 +31,14 @@ final class ReturnHook {
     }
 
     void shown(InputMethodService ime) {
-        main.removeCallbacks(finish);
-        if (owner == ime && source != null) return;
+        if (owner == ime && source != null) {
+            pending.onReopen();
+            return;
+        }
         clear();
+        String configured = prefs.getString(BridgeConfig.TARGET, "");
+        if (!ime.getPackageName().equals(BridgeConfig.imePackage(configured))
+                || !prefs.getBoolean(ReturnSession.ENABLED, true)) return;
         try {
             Bundle result = ime.getContentResolver().call(DictationProvider.URI, ReturnSession.TAKE, null, null);
             if (result == null) return;
@@ -43,7 +47,7 @@ final class ReturnHook {
             owner = ime;
             source = samsung;
             target = result.getString(BridgeConfig.TARGET);
-            Log.i("SamGlass", "Chatterfly return armed");
+            Log.i("SamGlass", "IME return armed");
         } catch (RuntimeException e) {
             Log.w("SamGlass", "Return claim unavailable", e);
         }
@@ -59,7 +63,7 @@ final class ReturnHook {
 
     private boolean canReturn(InputMethodService ime) {
         return source != null && target != null && prefs.getBoolean(ReturnSession.ENABLED, true)
-                && prefs.getBoolean(BridgeConfig.ENABLED, false)
+                && prefs.getBoolean(BridgeConfig.ENABLED, true)
                 && target.equals(prefs.getString(BridgeConfig.TARGET, ""))
                 && target.equals(Settings.Secure.getString(ime.getContentResolver(),
                         Settings.Secure.DEFAULT_INPUT_METHOD));
@@ -67,8 +71,36 @@ final class ReturnHook {
 
     void hidden(InputMethodService ime) {
         if (owner != ime || source == null) return;
-        main.removeCallbacks(finish);
-        main.postDelayed(finish, ReturnSession.delay(prefs.getInt(ReturnSession.DELAY, ReturnSession.DEFAULT_DELAY)));
+        pending.schedule(prefs.getInt(ReturnSession.DELAY, ReturnSession.DEFAULT_DELAY));
+    }
+
+    static final class PendingReturn {
+        private final Handler main = new Handler(Looper.getMainLooper());
+        private final Runnable finish;
+        private boolean scheduled;
+
+        PendingReturn(Runnable action) {
+            finish = () -> {
+                scheduled = false;
+                action.run();
+            };
+        }
+
+        void schedule(int delay) {
+            if (scheduled) return;
+            scheduled = main.postDelayed(finish, ReturnSession.delay(delay));
+        }
+
+        void onReopen() {
+            if (!scheduled) return;
+            main.removeCallbacks(finish);
+            finish.run();
+        }
+
+        void cancel() {
+            main.removeCallbacks(finish);
+            scheduled = false;
+        }
     }
 
     void destroyed(InputMethodService ime) {
@@ -78,7 +110,7 @@ final class ReturnHook {
     private void finishReturn() {
         InputMethodService ime = owner;
         if (ime == null) return;
-        if (!ime.isInputViewShown() && canReturn(ime)) switchBack(ime);
+        if (canReturn(ime)) switchBack(ime);
         else clear();
     }
 
@@ -100,7 +132,7 @@ final class ReturnHook {
     }
 
     private void clear() {
-        main.removeCallbacks(finish);
+        pending.cancel();
         owner = null;
         source = null;
         target = null;

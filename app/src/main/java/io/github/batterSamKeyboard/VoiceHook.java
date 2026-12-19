@@ -27,7 +27,7 @@ public final class VoiceHook extends XposedModule {
         preferences = getRemotePreferences(BridgeConfig.FILE);
         try {
             if (!BridgeConfig.SAMSUNG.equals(pkg)) {
-                if (ReturnSession.CHATTERFLY.equals(pkg)) installReturn();
+                installReturn();
                 hook(InputMethodService.class.getDeclaredMethod("onStartInputView",
                         EditorInfo.class, boolean.class)).intercept(chain -> {
                     Object result = chain.proceed();
@@ -107,22 +107,30 @@ public final class VoiceHook extends XposedModule {
 
     private void installReturn() throws NoSuchMethodException {
         ReturnHook back = new ReturnHook(preferences);
-        hook(InputMethodService.class.getDeclaredMethod("onWindowShown")).intercept(chain -> {
-            Object result = chain.proceed();
-            back.shown((InputMethodService) chain.getThisObject());
-            return result;
-        });
-        hook(InputMethodService.class.getDeclaredMethod("onWindowHidden")).intercept(chain -> {
-            Object result = chain.proceed();
-            back.hidden((InputMethodService) chain.getThisObject());
-            return result;
-        });
+        // Some keyboards override the window callbacks without calling super.
+        for (Method method : new Method[]{
+                InputMethodService.class.getDeclaredMethod("onWindowShown"),
+                InputMethodService.class.getDeclaredMethod("showWindow", boolean.class)}) {
+            hook(method).intercept(chain -> {
+                Object result = chain.proceed();
+                InputMethodService ime = (InputMethodService) chain.getThisObject();
+                if (method.getParameterCount() == 0 || ime.isInputViewShown()) back.shown(ime);
+                return result;
+            });
+        }
+        for (String name : new String[]{"onWindowHidden", "hideWindow"}) {
+            hook(InputMethodService.class.getDeclaredMethod(name)).intercept(chain -> {
+                Object result = chain.proceed();
+                back.hidden((InputMethodService) chain.getThisObject());
+                return result;
+            });
+        }
         hook(InputMethodService.class.getDeclaredMethod("onDestroy")).intercept(chain -> {
             back.destroyed((InputMethodService) chain.getThisObject());
             return chain.proceed();
         });
         installCommittedBack(back);
-        log("Chatterfly return hook ready");
+        log("IME return hook ready");
     }
 
     // LSPosed exposes this optional framework hook in the target process. On One UI

@@ -9,7 +9,7 @@ import io.github.libxposed.service.XposedServiceHelper;
 
 public final class App extends Application implements XposedServiceHelper.OnServiceListener {
     static volatile boolean connected;
-    static volatile boolean chatterflyScope;
+    static volatile java.util.Set<String> grantedScope = java.util.Collections.emptySet();
     private volatile XposedService service;
     private final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable publishStyle = this::publishStyle;
@@ -38,7 +38,7 @@ public final class App extends Application implements XposedServiceHelper.OnServ
     @Override public void onServiceDied(XposedService value) {
         if (service == value) {
             service = null;
-            chatterflyScope = false;
+            grantedScope = java.util.Collections.emptySet();
             connected = false;
             ModuleConfig.prefs(this).edit().putString("framework", "LSPosed 已断开").apply();
         }
@@ -68,30 +68,31 @@ public final class App extends Application implements XposedServiceHelper.OnServ
         try {
             java.util.List<String> scope = service.getScope();
             connected = scope.contains(BridgeConfig.SAMSUNG);
-            chatterflyScope = scope.contains(ReturnSession.CHATTERFLY);
-            ModuleConfig.prefs(this).edit().putBoolean("chatterflyScope", chatterflyScope).apply();
+            grantedScope = new java.util.HashSet<>(scope);
         } catch (RuntimeException unavailable) {
-            chatterflyScope = false;
+            grantedScope = java.util.Collections.emptySet();
         }
     }
 
-    void requestChatterflyScope() {
+    void requestTargetScope(String target) {
+        if (!ReturnSession.supported(target)) return;
+        String pkg = BridgeConfig.imePackage(target);
         try {
             if (service == null) throw new IllegalStateException();
-            service.requestScope(java.util.Collections.singletonList(ReturnSession.CHATTERFLY),
+            service.requestScope(java.util.Collections.singletonList(pkg),
                     new XposedService.OnScopeEventListener() {
                         @Override public void onScopeRequestApproved(java.util.List<String> packages) {
                             handler.post(() -> {
                                 refreshScope();
-                                toast("请重启 Chatterfly 使授权生效");
+                                toast("请重启目标输入法使授权生效");
                             });
                         }
                         @Override public void onScopeRequestFailed(String reason) {
-                            toast("请在 LSPosed 的 SamGlass 作用域中勾选 Chatterfly");
+                            toast("请在 LSPosed 的 SamGlass 作用域中勾选目标输入法");
                         }
                     });
         } catch (RuntimeException unavailable) {
-            toast("请在 LSPosed 的 SamGlass 作用域中勾选 Chatterfly");
+            toast("请在 LSPosed 的 SamGlass 作用域中勾选目标输入法");
         }
     }
 
