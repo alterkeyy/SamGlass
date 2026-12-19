@@ -15,8 +15,8 @@ android {
         applicationId = 'io.github.batterSamKeyboard'
         minSdk = 28
         targetSdk = 34
-        versionCode = 8
-        versionName = '1.0.3'
+        versionCode = 9
+        versionName = '1.0.4'
     }
 
     def debugKey = rootProject.file('.toolchain/debug.keystore')
