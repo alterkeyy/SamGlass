@@ -277,8 +277,8 @@ jobs:
           cat > "$RUNNER_TEMP/release-notes.md" <<'NOTES'
           ## SamGlass · 星璃
 
-          - 自动切回三星键盘现支持其他固定目标输入法。
-          - 修复收起键盘后快速重新打开时取消自动回切的问题。
+          - 修复 Chatterfly 无法访问 SamGlass 内容提供器时，收起键盘后仍停留在 Chatterfly 的问题。
+          - 新增「每次收起 Chatterfly 都切回三星」，默认开启，手动切换也生效。
           - 沿用 1.0 正式签名，可直接覆盖安装 1.0 正式版。
 
           需要 LSPosed API 102。安装后勾选三星键盘并重启输入法。
