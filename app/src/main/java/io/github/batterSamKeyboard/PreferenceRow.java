@@ -21,10 +21,9 @@ final class PreferenceRow extends LinearLayout {
     PreferenceRow(Context context, String text, int leading, int trailing) {
         super(context);
         setGravity(Gravity.CENTER_VERTICAL);
-        setMinimumHeight(dp(56));
-        setPaddingRelative(dp(10), dp(8), dp(10), dp(8));
+        setMinimumHeight(dp(58));
         icon = new ImageView(context);
-        LayoutParams start = new LayoutParams(dp(36), dp(36));
+        LayoutParams start = new LayoutParams(dp(38), dp(38));
         start.setMarginEnd(dp(12));
         addView(icon, start);
         if (leading == 0) icon.setVisibility(GONE);
@@ -40,6 +39,8 @@ final class PreferenceRow extends LinearLayout {
         detail = new TextView(context);
         detail.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodySmall);
         detail.setTextColor(color(com.google.android.material.R.attr.colorOnSurfaceVariant));
+        detail.setTextSize(13);
+        detail.setPaddingRelative(0, dp(2), 0, 0);
         detail.setVisibility(GONE);
         labels.addView(detail);
 
@@ -70,13 +71,19 @@ final class PreferenceRow extends LinearLayout {
     void symbol(int resource) {
         icon.setVisibility(VISIBLE);
         icon.setImageResource(resource);
-        icon.setImageTintList(ColorStateList.valueOf(color(com.google.android.material.R.attr.colorPrimary)));
-        icon.setPadding(dp(8), dp(8), dp(8), dp(8));
-        icon.setBackground(round(color(com.google.android.material.R.attr.colorSurfaceContainerHigh), 14));
+        int tint = color(com.google.android.material.R.attr.colorPrimary);
+        if (resource == R.drawable.nav_book) tint = color(com.google.android.material.R.attr.colorTertiary);
+        if (resource == R.drawable.nav_mic) tint = color(com.google.android.material.R.attr.colorSecondary);
+        icon.setImageTintList(ColorStateList.valueOf(tint));
+        icon.setPadding(dp(9), dp(9), dp(9), dp(9));
+        icon.setBackground(round(androidx.core.graphics.ColorUtils.setAlphaComponent(tint, 34), 13));
     }
 
     void highlight(boolean on) {
-        int base = on ? color(com.google.android.material.R.attr.colorSecondaryContainer) : 0;
+        int inset = dp(on ? 12 : 2);
+        setPaddingRelative(inset, dp(7), inset, dp(7));
+        int base = on ? androidx.core.graphics.ColorUtils.setAlphaComponent(
+                color(com.google.android.material.R.attr.colorPrimary), 30) : 0;
         int ripple = color(com.google.android.material.R.attr.colorControlHighlight);
         setBackground(new RippleDrawable(ColorStateList.valueOf(ripple), round(base, 18), round(0xffffffff, 18)));
     }

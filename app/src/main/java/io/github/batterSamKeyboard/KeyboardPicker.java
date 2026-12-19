@@ -52,7 +52,8 @@ final class KeyboardPicker extends BottomSheetDialog {
         close.setContentDescription("关闭");
         close.setOnClickListener(v -> dismiss());
         heading.addView(close, dp(48), dp(48));
-        items.addView(heading, -1, dp(72));
+        heading.setMinimumHeight(dp(68));
+        items.addView(heading, -1, -2);
         option(null, current);
         for (InputMethodInfo info : available) option(info, current);
         PreferenceRow settings = new PreferenceRow(theme, "管理系统键盘", R.drawable.ic_settings, R.drawable.ic_arrow);

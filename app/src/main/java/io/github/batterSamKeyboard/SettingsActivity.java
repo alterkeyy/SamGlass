@@ -11,7 +11,11 @@ import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.view.Gravity;
+import android.graphics.Color;
+import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import androidx.core.graphics.ColorUtils;
+import com.google.android.material.R.attr;
 import com.google.android.material.color.MaterialColors;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -46,8 +50,8 @@ public final class SettingsActivity extends AppCompatActivity {
     private TextInputEditText selector;
     private MaterialSwitch enabled;
     private LinearLayout advanced;
-    private LinearLayout backSettings;
-    private LinearLayout returnOptions, delayOptions;
+    private View returnCard;
+    private LinearLayout returnOptions;
     private MaterialSwitch autoReturn, everyHide;
     private TextView returnHint;
     private MaterialSwitch diagnostics;
@@ -95,7 +99,7 @@ public final class SettingsActivity extends AppCompatActivity {
         targetRow.setMinimumHeight(dp(68));
         addSpaced(routing, targetRow);
 
-        createReturnSettings(routing);
+        createReturnSettings();
         LinearLayout verify = addCard("听写试用");
         TextInputLayout test = addField(verify, "试写区", "点这里唤起三星键盘，再长按带麦克风图标的空格键。",
                 TextInputLayout.END_ICON_CLEAR_TEXT);
@@ -234,20 +238,13 @@ public final class SettingsActivity extends AppCompatActivity {
             if (icon != null) targetRow.appIcon(icon);
         } else {
             targetRow.title.setText("选择输入法");
-            targetRow.summary("之前的键盘不可用，点此重新选择");
+            targetRow.summary("键盘不可用，请重选");
         }
     }
 
-    private void createReturnSettings(LinearLayout parent) {
-        backSettings = new LinearLayout(this);
-        backSettings.setOrientation(LinearLayout.VERTICAL);
-        parent.addView(backSettings);
-        com.google.android.material.divider.MaterialDivider divider =
-                new com.google.android.material.divider.MaterialDivider(this);
-        LinearLayout.LayoutParams dividerLayout = new LinearLayout.LayoutParams(-1, -2);
-        dividerLayout.setMargins(dp(4), dp(16), dp(4), dp(6));
-        divider.setDividerColor(MaterialColors.getColor(parent, com.google.android.material.R.attr.colorSurfaceContainerHigh));
-        backSettings.addView(divider, dividerLayout);
+    private void createReturnSettings() {
+        LinearLayout backSettings = addCard("键盘回切");
+        returnCard = (View) backSettings.getParent();
         autoReturn = addSwitch(backSettings, "系统框架自动切回三星", preferences.getBoolean(ReturnSession.ENABLED, false));
         returnHint = addText(backSettings, "", BODY);
         returnOptions = new LinearLayout(this);
@@ -259,7 +256,7 @@ public final class SettingsActivity extends AppCompatActivity {
             preferences.edit().putBoolean(ReturnSession.EVERY_HIDE, checked).apply();
             displayStatus();
         });
-        delayOptions = new LinearLayout(this);
+        LinearLayout delayOptions = new LinearLayout(this);
         delayOptions.setOrientation(LinearLayout.VERTICAL);
         returnOptions.addView(delayOptions);
         int delay = ReturnSession.delay(preferences.getInt(ReturnSession.DELAY, ReturnSession.DEFAULT_DELAY));
@@ -270,7 +267,7 @@ public final class SettingsActivity extends AppCompatActivity {
         slider.setStepSize(50);
         slider.setValue(delay);
         slider.setTickVisible(false);
-        slider.setTrackHeight(dp(8));
+        slider.setTrackHeight(dp(6));
         slider.setLabelFormatter(v -> Math.round(v) + " ms");
         slider.addOnChangeListener((s, value, user) -> {
             if (!user) return;
@@ -308,31 +305,33 @@ public final class SettingsActivity extends AppCompatActivity {
                 + (preferences.getBoolean("confirm", false) ? "确认后插入" : "识别后自动插入"));
         targetRow.setVisibility(direct ? View.GONE : View.VISIBLE);
         boolean fixedTarget = !direct && ReturnSession.supported(selectedTarget);
-        backSettings.setVisibility(direct ? View.GONE : View.VISIBLE);
+        InputMethodInfo target = findTarget(selectedTarget);
+        returnCard.setVisibility(direct ? View.GONE : View.VISIBLE);
         autoReturn.setEnabled(fixedTarget);
         returnOptions.setVisibility(fixedTarget && autoReturn.isChecked() ? View.VISIBLE : View.GONE);
         String scope = App.grantedScope.contains(ReturnSession.SYSTEM)
-                ? "系统框架已授权。首次授权后请重启手机。"
-                : "请在 LSPosed 中勾选系统框架并重启手机，无需勾选目标输入法。";
-        if (!fixedTarget) {
+                ? "系统框架已授权，首次授权后请重启手机。"
+                : "请勾选 LSPosed 系统框架并重启手机。";
+        if (fixedTarget && target == null) {
+            returnHint.setText("目标键盘不可用，请先重新选择输入法。");
+        } else if (!fixedTarget) {
             returnHint.setText("请选择固定目标输入法后再开启。");
         } else if (!autoReturn.isChecked()) {
             returnHint.setText("开启后，收起目标键盘时自动切回三星。" + scope);
         } else if (!enabled.isChecked()) {
             returnHint.setText("开启「替换三星语音输入」后生效。" + scope);
         } else {
-            InputMethodInfo target = findTarget(selectedTarget);
-            CharSequence label = target == null ? "目标输入法" : target.loadLabel(getPackageManager());
-            returnHint.setText(scope + (everyHide.isChecked()
+            CharSequence label = target.loadLabel(getPackageManager());
+            returnHint.setText(scope + "\n" + (everyHide.isChecked()
                     ? "手动切到「" + label + "」后也会回切。" : "仅在三星键盘发起切换后生效。"));
         }
         if (!enabled.isChecked()) {
             status.setText("开启后，长按空格使用下方选定的语音输入方式。");
         } else if (!App.connected) {
-            status.setText("请在 LSPosed 中启用 SamGlass，并勾选三星键盘。");
+            status.setText("请在 LSPosed 中授权三星键盘。");
         } else if (direct) {
             status.setText("长按空格开始听写，点完成后在原输入框插入文字。");
-        } else if (!BridgeConfig.PICKER.equals(selectedTarget) && findTarget(selectedTarget) == null) {
+        } else if (!BridgeConfig.PICKER.equals(selectedTarget) && target == null) {
             status.setText("目标键盘未启用，暂时保留三星语音。请重新选择。");
         } else if (!preferences.getString(BridgeConfig.SELECTOR, "").isEmpty()) {
             status.setText("正在使用手动指定的按钮。清空高级设置中的按钮并保存即可恢复自动识别。");
@@ -406,7 +405,11 @@ public final class SettingsActivity extends AppCompatActivity {
     private View createScreen() {
         android.widget.FrameLayout canvas = new android.widget.FrameLayout(this);
         screen = new LinearLayout(this);
-        screen.setBackgroundColor(MaterialColors.getColor(screen, com.google.android.material.R.attr.colorSurfaceContainerLow));
+        int surface = MaterialColors.getColor(screen, attr.colorSurface);
+        int foreground = MaterialColors.getColor(screen, attr.colorOnSurface);
+        int background = ColorUtils.blendARGB(surface, foreground, night() ? 0.01f : 0.045f);
+        screen.setBackgroundColor(background);
+        getWindow().setStatusBarColor(background);
         canvas.addView(screen);
         if (android.os.Build.VERSION.SDK_INT >= 30) {
             canvas.setOnApplyWindowInsetsListener((v, insets) -> {
@@ -422,14 +425,22 @@ public final class SettingsActivity extends AppCompatActivity {
         toolbar = new MaterialToolbar(this);
         toolbar.setBackgroundColor(android.graphics.Color.TRANSPARENT);
         toolbar.setTitleTextAppearance(this, com.google.android.material.R.style.TextAppearance_Material3_HeadlineSmall);
-        toolbar.setTitleMarginStart(dp(6));
-        screen.addView(toolbar, new LinearLayout.LayoutParams(-1, dp(68)));
+        toolbar.setTitleMarginStart(dp(4));
+        toolbar.setTitleTextColor(foreground);
+        toolbar.setMinimumHeight(dp(60));
+        screen.addView(toolbar, new LinearLayout.LayoutParams(-1, -2));
         android.widget.FrameLayout pages = new android.widget.FrameLayout(this);
         screen.addView(pages, new LinearLayout.LayoutParams(-1, 0, 1));
         navigation = new com.google.android.material.bottomnavigation.BottomNavigationView(this);
         navigation.setId(R.id.main_navigation);
         navigation.setLabelVisibilityMode(com.google.android.material.navigation.NavigationBarView.LABEL_VISIBILITY_LABELED);
         navigation.setItemHorizontalTranslationEnabled(false);
+        navigation.setElevation(0);
+        navigation.setBackgroundColor(MaterialColors.getColor(screen, attr.colorSurfaceContainer));
+        navigation.setItemIconSize(dp(23));
+        navigation.setMinimumHeight(dp(68));
+        navigation.setItemPaddingTop(dp(9));
+        navigation.setItemPaddingBottom(dp(9));
         int[] icons = {R.drawable.nav_home, R.drawable.nav_glass, R.drawable.nav_book, R.drawable.nav_mic};
         for (int i = 0; i < tabs.length; i++) {
             navigation.getMenu().add(0, pageIds[i], i, tabs[i]).setIcon(icons[i]);
@@ -438,7 +449,12 @@ public final class SettingsActivity extends AppCompatActivity {
             pages.addView(scroll);
             LinearLayout body = new LinearLayout(this);
             body.setOrientation(LinearLayout.VERTICAL);
-            body.setPadding(dp(16), dp(6), dp(16), dp(24));
+            int edge = dp(getResources().getConfiguration().screenWidthDp < 360 ? 12 : 16);
+            body.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+                int inset = Math.max(edge, (right - left - dp(640)) / 2);
+                if (view.getPaddingLeft() != inset) view.setPadding(inset, dp(6), inset, dp(24));
+            });
+            body.setPadding(edge, dp(6), edge, dp(24));
             body.setFocusableInTouchMode(true);
             scroll.addView(body);
             sections[i] = body;
@@ -482,29 +498,44 @@ public final class SettingsActivity extends AppCompatActivity {
 
     private void home() {
         content = sections[0];
-        LinearLayout hero = addCard("星璃  ·  " + version(getPackageName()));
-        MaterialCardView panel = (MaterialCardView) hero.getParent();
-        panel.setCardBackgroundColor(com.google.android.material.color.MaterialColors.getColor(
-                panel, com.google.android.material.R.attr.colorSecondaryContainer));
-        panel.setStrokeWidth(0);
-        panel.setRadius(dp(26));
         LinearLayout banner = new LinearLayout(this);
         banner.setGravity(Gravity.CENTER_VERTICAL);
-        hero.addView(banner);
+        android.content.res.Configuration layout = getResources().getConfiguration();
+        banner.setMinimumHeight(dp(layout.screenHeightDp < 800 ? 120 : 136));
+        banner.setPaddingRelative(dp(21), dp(12), dp(14), dp(12));
+        int accent = MaterialColors.getColor(banner, attr.colorPrimary);
+        GradientDrawable sky = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{
+                ColorUtils.blendARGB(0xff102141, accent, 0.12f),
+                ColorUtils.blendARGB(0xff154566, accent, 0.18f),
+                ColorUtils.blendARGB(0xff17747a, accent, 0.22f)});
+        sky.setCornerRadius(dp(24));
+        banner.setBackground(sky);
+        LinearLayout.LayoutParams bannerParams = new LinearLayout.LayoutParams(-1, -2);
+        bannerParams.bottomMargin = dp(12);
+        content.addView(banner, bannerParams);
         LinearLayout info = new LinearLayout(this);
         info.setOrientation(LinearLayout.VERTICAL);
         banner.addView(info, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView edition = new TextView(this);
+        edition.setText("星璃   /   v" + version(getPackageName()));
+        edition.setTextColor(0xffb5eff0);
+        edition.setTextSize(13);
+        edition.setLetterSpacing(0.04f);
+        info.addView(edition);
         connection = addText(info, "", com.google.android.material.R.style.TextAppearance_Material3_HeadlineSmall);
+        connection.setTypeface(Typeface.DEFAULT_BOLD);
+        connection.setTextColor(Color.WHITE);
+        ViewCompat.setAccessibilityHeading(connection, true);
         framework = addText(info, "", BODY);
-        int ink = MaterialColors.getColor(hero, com.google.android.material.R.attr.colorOnSecondaryContainer);
-        connection.setTextColor(ink);
-        framework.setTextColor(ink);
+        framework.setTextColor(0xffe0effd);
+        framework.setTextSize(13);
         android.widget.ImageView mark = new android.widget.ImageView(this);
         mark.setImageResource(R.drawable.ic_starboard);
-        mark.setImageTintList(android.content.res.ColorStateList.valueOf(
-                MaterialColors.getColor(hero, com.google.android.material.R.attr.colorPrimary)));
         mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        if (getResources().getConfiguration().fontScale <= 1.35f) banner.addView(mark, dp(76), dp(68));
+        if (layout.fontScale <= 1.25f && layout.screenWidthDp >= 340) {
+            int size = Math.min(112, Math.round(layout.screenWidthDp * 0.27f));
+            banner.addView(mark, dp(size), dp(size * 104 / 120));
+        }
         MaterialButton refresh = new MaterialButton(this, null, com.google.android.material.R.attr.materialIconButtonStyle);
         refresh.setIconResource(R.drawable.ic_refresh);
         refresh.setContentDescription("刷新连接");
@@ -582,6 +613,7 @@ public final class SettingsActivity extends AppCompatActivity {
         label.setText(name);
         line.addView(label, new LinearLayout.LayoutParams(0, -2, 1));
         TextView field = new TextView(this);
+        field.setMaxWidth(dp(Math.min(280, getResources().getConfiguration().screenWidthDp / 2)));
         field.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_LabelLarge);
         field.setTextColor(MaterialColors.getColor(parent, com.google.android.material.R.attr.colorPrimary));
         field.setText(value);
@@ -595,22 +627,31 @@ public final class SettingsActivity extends AppCompatActivity {
         ModuleConfig.changed(this);
     }
 
+    private boolean night() {
+        return (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+    }
+
     private LinearLayout addCard(String heading) {
         MaterialCardView card = new MaterialCardView(this, null,
                 com.google.android.material.R.attr.materialCardViewOutlinedStyle);
         card.setRadius(dp(22));
         card.setCardElevation(0);
         card.setStrokeWidth(0);
-        card.setCardBackgroundColor(MaterialColors.getColor(card, com.google.android.material.R.attr.colorSurfaceContainerLowest));
+        card.setCardBackgroundColor(MaterialColors.getColor(card,
+                night() ? attr.colorSurfaceContainerHigh : attr.colorSurfaceContainerLowest));
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
-        params.bottomMargin = dp(14);
+        params.bottomMargin = dp(12);
         content.addView(card, params);
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
-        body.setPadding(dp(18), dp(12), dp(18), dp(16));
+        body.setPadding(dp(16), dp(10), dp(16), dp(14));
         card.addView(body);
         TextView title = addText(body, heading, com.google.android.material.R.style.TextAppearance_Material3_TitleMedium);
-        title.setTextColor(MaterialColors.getColor(card, com.google.android.material.R.attr.colorPrimary));
+        title.setTextColor(MaterialColors.getColor(card, attr.colorPrimary));
+        title.setTextSize(15);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setPaddingRelative(0, 0, 0, dp(5));
         ViewCompat.setAccessibilityHeading(title, true);
         return body;
     }
@@ -619,7 +660,8 @@ public final class SettingsActivity extends AppCompatActivity {
         TextView view = new TextView(this);
         view.setTextAppearance(appearance);
         if (appearance == BODY || appearance == com.google.android.material.R.style.TextAppearance_Material3_BodySmall) {
-            view.setTextColor(MaterialColors.getColor(view, com.google.android.material.R.attr.colorOnSurfaceVariant));
+            view.setTextColor(MaterialColors.getColor(view, attr.colorOnSurfaceVariant));
+            view.setLineSpacing(dp(3), 1f);
         }
         view.setText(text);
         addSpaced(parent, view);
@@ -628,12 +670,13 @@ public final class SettingsActivity extends AppCompatActivity {
 
     private MaterialSwitch addSwitch(LinearLayout parent, String label, boolean checked) {
         MaterialSwitch control = new MaterialSwitch(this);
-        control.setMinHeight(dp(52));
+        control.setMinHeight(dp(48));
+        control.setPaddingRelative(0, dp(4), 0, dp(4));
         control.setTextSize(16);
         control.setSwitchPadding(dp(12));
         control.setText(label);
         control.setChecked(checked);
-        addSpaced(parent, control);
+        parent.addView(control, -1, -2);
         return control;
     }
 
@@ -641,10 +684,18 @@ public final class SettingsActivity extends AppCompatActivity {
         MaterialButton button = new MaterialButton(this, null, primary
                 ? com.google.android.material.R.attr.materialButtonStyle
                 : com.google.android.material.R.attr.materialButtonOutlinedStyle);
-        if (!primary) button.setStrokeWidth(0);
+        button.setCornerRadius(dp(16));
+        button.setAllCaps(false);
+        button.setTextSize(15);
+        button.setIconSize(dp(19));
+        if (!primary) {
+            button.setStrokeWidth(0);
+            button.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
+                    MaterialColors.getColor(button, attr.colorSurfaceContainer)));
+        }
         button.setText(title);
         button.setIconGravity(MaterialButton.ICON_GRAVITY_TEXT_START);
-        button.setMinHeight(dp(48));
+        button.setMinHeight(dp(primary ? 54 : 50));
         if (primary) button.setIconResource(title.contains("导入") ? R.drawable.ic_plus : R.drawable.ic_keyboard);
         if (title.startsWith("刷新")) button.setIconResource(R.drawable.ic_refresh);
         if (title.startsWith("选择键盘")) button.setIconResource(R.drawable.ic_keyboard);
@@ -659,8 +710,8 @@ public final class SettingsActivity extends AppCompatActivity {
         field.setBoxCornerRadii(dp(14), dp(14), dp(14), dp(14));
         field.setBoxStrokeWidth(0);
         field.setBoxBackgroundMode(TextInputLayout.BOX_BACKGROUND_FILLED);
-        field.setBoxBackgroundColor(MaterialColors.getColor(parent,
-                com.google.android.material.R.attr.colorSurfaceContainer));
+        field.setBoxBackgroundColor(MaterialColors.getColor(parent, attr.colorSurfaceContainer));
+        field.setBoxStrokeWidthFocused(dp(2));
         field.setHint(hint);
         field.setHelperText(help);
         field.setEndIconMode(mode);
@@ -812,11 +863,14 @@ public final class SettingsActivity extends AppCompatActivity {
         caption.setBackground(badge);
         caption.setTextColor(MaterialColors.getColor(glass, com.google.android.material.R.attr.colorOnSecondaryContainer));
         caption.setPadding(dp(10), dp(3), dp(10), dp(3));
+        caption.setMinWidth(dp(60));
+        caption.setGravity(Gravity.CENTER);
+        caption.setFontFeatureSettings("tnum");
         com.google.android.material.slider.Slider slider = new com.google.android.material.slider.Slider(this);
         slider.setValueTo(limit);
         slider.setStepSize(1);
         slider.setTickVisible(false);
-        slider.setTrackHeight(dp(8));
+        slider.setTrackHeight(dp(6));
         slider.setValue(value);
         slider.setContentDescription(title);
         slider.addOnChangeListener((s, v, user) -> {

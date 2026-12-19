@@ -31,7 +31,10 @@ final class CornerPanel {
         MaterialSwitch enabled = new MaterialSwitch(context);
         enabled.setText("启用圆角");
         enabled.setChecked(prefs.getBoolean("rounding", true));
-        card.addView(enabled, -1, dp(48));
+        enabled.setMinHeight(dp(48));
+        enabled.setTextSize(16);
+        enabled.setSwitchPadding(dp(12));
+        card.addView(enabled, -1, -2);
         editor = column();
         card.addView(editor);
         editor.setVisibility(enabled.isChecked() ? View.VISIBLE : View.GONE);
@@ -86,7 +89,8 @@ final class CornerPanel {
             button.setMinWidth(0);
             button.setPaddingRelative(dp(3), 0, dp(3), 0);
             button.setTextSize(13);
-            group.addView(button, new LinearLayout.LayoutParams(0, dp(48), 1));
+            button.setMinHeight(dp(48));
+            group.addView(button, new LinearLayout.LayoutParams(0, -2, 1));
         }
         editor.addView(group, -1, -2);
         group.check(group.getChildAt(checked).getId());
@@ -131,11 +135,14 @@ final class CornerPanel {
         TextView caption = new TextView(context);
         caption.setGravity(Gravity.CENTER);
         caption.setText(label + "  " + value + " dp");
-        parent.addView(caption, -1, dp(32));
+        caption.setMinHeight(dp(36));
+        caption.setTextColor(MaterialColors.getColor(parent, com.google.android.material.R.attr.colorPrimary));
+        parent.addView(caption, -1, -2);
         Slider slider = new Slider(context);
         slider.setValueTo(48);
         slider.setStepSize(1);
         slider.setTickVisible(false);
+        slider.setTrackHeight(dp(6));
         slider.setValue(value);
         slider.setContentDescription(label + "圆角");
         slider.addOnChangeListener((s, v, user) -> {

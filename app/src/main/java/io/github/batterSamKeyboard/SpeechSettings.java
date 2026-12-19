@@ -60,6 +60,7 @@ final class SpeechSettings {
         TextInputLayout layout = new TextInputLayout(activity, null,
                 com.google.android.material.R.attr.textInputOutlinedStyle);
         layout.setHint(name);
+        layout.setBoxCornerRadii(dp(14), dp(14), dp(14), dp(14));
         TextInputEditText input = new TextInputEditText(layout.getContext());
         input.setSingleLine();
         input.setSaveEnabled(false);
@@ -81,6 +82,8 @@ final class SpeechSettings {
         MaterialSwitch control = new MaterialSwitch(activity);
         control.setText(title);
         control.setMinHeight(dp(52));
+        control.setSwitchPadding(dp(12));
+        control.setTextSize(16);
         control.setChecked(initial);
         body.addView(control);
         return control;

@@ -60,6 +60,7 @@ public final class SettingsActivityTest {
             View root = activity.findViewById(android.R.id.content);
             assertTrue(findText(root, "授权目标输入法") == null);
             assertTrue(findText(root, "无缝切换") == null);
+            assertTrue(findText(root, "键盘回切").isShown());
             MaterialSwitch system = (MaterialSwitch) findText(root, "系统框架自动切回三星");
             assertFalse(system.isChecked());
             system.performClick();
@@ -135,6 +136,23 @@ public final class SettingsActivityTest {
             nav.setSelectedItemId(R.id.page_dictionary);
             assertFalse(findText(root, "三星键盘应用信息").isShown());
             assertTrue(findText(root, "三星键盘词库").isShown());
+        }
+    }
+
+    @Test public void directSpeechHidesWholeKeyboardReturnCard() {
+        var prefs = org.robolectric.RuntimeEnvironment.getApplication()
+                .getSharedPreferences(BridgeConfig.FILE, 0);
+        prefs.edit().putString(SpeechConfig.MODE, SpeechConfig.SYSTEM).apply();
+        try (var controller = Robolectric.buildActivity(SettingsActivity.class).setup()) {
+            SettingsActivity activity = controller.get();
+            com.google.android.material.bottomnavigation.BottomNavigationView nav =
+                    activity.findViewById(R.id.main_navigation);
+            nav.setSelectedItemId(R.id.page_voice);
+            View root = activity.findViewById(android.R.id.content);
+            assertFalse(findText(root, "键盘回切").isShown());
+            assertFalse(findText(root, "系统框架自动切回三星").isShown());
+            assertTrue(findText(root, "识别设置").isShown());
+            assertTrue(findText(root, "听写试用").isShown());
         }
     }
 
