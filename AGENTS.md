@@ -19,7 +19,7 @@ SamGlass 是三星键盘的 LSPosed API 102 模块，提供玻璃主题、细胞
 | `./gradlew :app:testDebugUnitTest` | 运行调试版单元测试 |
 | `./gradlew :app:lintDebug` | 运行 Android Lint，发现错误时构建失败 |
 
-安装后，在 LSPosed 中启用模块，勾选三星键盘（`com.samsung.android.honeyboard`），再重启键盘进程。按 `README.md` 选择目标输入法并开启语音替换。
+安装后，在 LSPosed 中启用模块，确认三星键盘（`com.samsung.android.honeyboard`）和系统框架（`system`）两个静态作用域，重启手机。按 `README.md` 选择目标输入法并开启语音替换。
 
 ## 本地正式签名与覆盖安装
 
@@ -27,7 +27,7 @@ SamGlass 是三星键盘的 LSPosed API 102 模块，提供玻璃主题、细胞
 
 1. 运行 `./gradlew :app:assembleRelease`，按 `.github/workflows/release.yml` 先用 `zipalign` 对齐未签名 APK，再用 `apksigner sign` 签名。通过 `--ks-pass file:路径` 和 `--key-pass file:路径` 指定密码文件，保持 Debug 使用独立签名。
 2. 用 `apksigner verify --verbose --print-certs` 验证签名。签名证书 SHA-256 应与 `cert.sha256` 及已安装正式包一致。确认包名相同、版本码不降低后，用 `adb install -r` 覆盖安装。签名不匹配时保留原应用和数据，不卸载重装。
-3. 用 `adb shell pm path io.github.batterSamKeyboard` 找到已安装的 APK，将文件 SHA-256 与本次安装的 APK 比对。相同证书不代表本地和远端构建的 APK 文件哈希相同。更新模块后重启两个输入法进程，单独验证实际键盘行为。
+3. 用 `adb shell pm path io.github.batterSamKeyboard` 找到已安装的 APK，将文件 SHA-256 与本次安装的 APK 比对。相同证书不代表本地和远端构建的 APK 文件哈希相同。系统框架钩子更新后需重启手机才能验机。验证「系统框架自动切回三星」默认关闭，开启后分别测试返回、回桌面和快速重开。
 
 ## 编码规范
 

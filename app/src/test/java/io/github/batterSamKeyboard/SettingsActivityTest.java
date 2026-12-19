@@ -47,10 +47,10 @@ public final class SettingsActivityTest {
         }
     }
 
-    @Test public void seamlessReturnIsOptionalAndKeepsTheHiddenDelay() {
+    @Test public void systemReturnKeepsDelayAndHasNoTargetGrant() {
         android.content.SharedPreferences prefs = org.robolectric.RuntimeEnvironment.getApplication()
                 .getSharedPreferences(BridgeConfig.FILE, 0);
-        prefs.edit().putString(BridgeConfig.TARGET, ReturnSession.CHATTERFLY + "/.service.AndroidIME")
+        prefs.edit().putString(BridgeConfig.TARGET, "other.keyboard/.Ime")
                 .putBoolean(BridgeConfig.ENABLED, true).putInt(ReturnSession.DELAY, 100).apply();
         try (var controller = Robolectric.buildActivity(SettingsActivity.class).setup()) {
             SettingsActivity activity = controller.get();
@@ -58,19 +58,21 @@ public final class SettingsActivityTest {
                     activity.findViewById(R.id.main_navigation);
             nav.setSelectedItemId(R.id.page_voice);
             View root = activity.findViewById(android.R.id.content);
-            MaterialSwitch keep = (MaterialSwitch) findText(root, "无缝切换");
-            MaterialSwitch always = (MaterialSwitch) findText(root, "每次收起 Chatterfly 都切回三星");
+            assertTrue(findText(root, "授权目标输入法") == null);
+            assertTrue(findText(root, "无缝切换") == null);
+            MaterialSwitch system = (MaterialSwitch) findText(root, "系统框架自动切回三星");
+            assertFalse(system.isChecked());
+            system.performClick();
+            assertTrue(prefs.getBoolean(ReturnSession.ENABLED, false));
+            MaterialSwitch always = (MaterialSwitch) findText(root, "每次收起目标输入法都切回三星");
+            assertTrue(always.isShown());
             assertTrue(always.isChecked());
             always.performClick();
-            assertFalse(prefs.getBoolean(ReturnSession.ALWAYS_CHATTERFLY, true));
+            assertFalse(prefs.getBoolean(ReturnSession.EVERY_HIDE, true));
             View delay = findText(root, "切回延迟  ·  100 毫秒");
-            assertTrue(keep.isChecked());
-            assertFalse(delay.isShown());
-            keep.performClick();
             assertTrue(delay.isShown());
-            assertFalse(prefs.getBoolean(ReturnSession.KEEP_OPEN, true));
-            findText(root, "自动切回三星键盘").performClick();
-            assertFalse(keep.isShown());
+            system.performClick();
+            assertFalse(delay.isShown());
             assertFalse(prefs.getBoolean(ReturnSession.ENABLED, true));
             assertEquals(100, prefs.getInt(ReturnSession.DELAY, 0));
         }
@@ -81,7 +83,7 @@ public final class SettingsActivityTest {
     public void keyboardSheetHandlesLargeTextCancelAndSelectionWithoutIme() {
         android.content.SharedPreferences prefs = org.robolectric.RuntimeEnvironment.getApplication()
                 .getSharedPreferences(BridgeConfig.FILE, 0);
-        String previous = ReturnSession.CHATTERFLY + "/.service.AndroidIME";
+        String previous = "com.tencent.chatterfly.input/.service.AndroidIME";
         prefs.edit().putString(BridgeConfig.TARGET, previous)
                 .putBoolean(BridgeConfig.PREVIEW_AUTO_START, true).apply();
         try (var controller = Robolectric.buildActivity(SettingsActivity.class).setup()) {

@@ -7,30 +7,9 @@ import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
-import android.os.SystemClock;
-import android.provider.Settings;
 
 public final class DictationProvider extends ContentProvider {
     static final Uri URI = Uri.parse("content://io.github.batterSamKeyboard.dictation");
-    static final String ARM = "arm";
-    static final String CONSUME = "consume";
-    static final String CANCEL = "cancel";
-    static final String OK = "ok";
-
-    private static final ReturnSession RETURN = new ReturnSession();
-    private static final DictationSession SESSION = new DictationSession();
-    // SettingsActivity and this provider run in the same app process.
-    private static String currentPreview;
-
-    static synchronized void setPreviewEditor(String key) {
-        currentPreview = key;
-        SESSION.clear();
-    }
-
-    static synchronized void cancelPending() {
-        SESSION.clear();
-    }
-
     @Override
     public boolean onCreate() {
         return true;
@@ -69,48 +48,6 @@ public final class DictationProvider extends ContentProvider {
                 }
                 update.apply();
                 return result;
-            }
-        }
-        SharedPreferences config = context.getSharedPreferences(BridgeConfig.FILE, Context.MODE_PRIVATE);
-        String target = config.getString(BridgeConfig.TARGET, "");
-        String targetPackage = BridgeConfig.imePackage(target);
-        if (ReturnSession.DROP.equals(method) && BridgeConfig.SAMSUNG.equals(caller)) {
-            RETURN.clear();
-            return result;
-        }
-        if (ReturnSession.BEGIN.equals(method) || ReturnSession.TAKE.equals(method)) {
-            if (!config.getBoolean(ReturnSession.ENABLED, true) || !config.getBoolean(BridgeConfig.ENABLED, true)
-                    || !ReturnSession.supported(target)) return result;
-            String active = Settings.Secure.getString(context.getContentResolver(), Settings.Secure.DEFAULT_INPUT_METHOD);
-            long now = SystemClock.elapsedRealtime();
-            if (ReturnSession.BEGIN.equals(method) && BridgeConfig.SAMSUNG.equals(caller) && target.equals(editor)) {
-                RETURN.begin(active, target, now);
-            } else if (ReturnSession.TAKE.equals(method) && targetPackage.equals(caller)) {
-                result.putString(ReturnSession.SOURCE, RETURN.take(active, target, now));
-                result.putString(BridgeConfig.TARGET, target);
-            }
-            return result;
-        }
-        synchronized (DictationProvider.class) {
-            if (CANCEL.equals(method) && BridgeConfig.SAMSUNG.equals(caller)) {
-                SESSION.clear();
-                return result;
-            }
-            if (currentPreview == null || !currentPreview.equals(editor)
-                    || !BridgeConfig.canAutoStart(config.getBoolean(BridgeConfig.ENABLED, true),
-                        config.getBoolean(BridgeConfig.PREVIEW_AUTO_START, false), target,
-                        config.getString(BridgeConfig.TARGET_MIC, ""))) {
-                return result;
-            }
-            String active = Settings.Secure.getString(context.getContentResolver(),
-                    Settings.Secure.DEFAULT_INPUT_METHOD);
-            long now = SystemClock.elapsedRealtime();
-            if (ARM.equals(method) && BridgeConfig.SAMSUNG.equals(caller)
-                    && BridgeConfig.isSamsungActive(active)) {
-                SESSION.arm(target, editor, now);
-                result.putBoolean(OK, true);
-            } else if (CONSUME.equals(method) && targetPackage.equals(caller) && target.equals(active)) {
-                result.putBoolean(OK, SESSION.consume(active, editor, now));
             }
         }
         return result;

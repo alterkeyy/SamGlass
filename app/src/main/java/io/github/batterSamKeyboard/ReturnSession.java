@@ -2,14 +2,9 @@ package io.github.batterSamKeyboard;
 
 /** One short-lived handoff, independent of dictation and editor content. */
 final class ReturnSession {
-    static final String CHATTERFLY = "com.tencent.chatterfly.input";
-    static final String BEGIN = "beginReturn";
-    static final String TAKE = "takeReturn";
-    static final String DROP = "dropReturn";
-    static final String SOURCE = "source";
-    static final String ENABLED = "autoReturn";
-    static final String ALWAYS_CHATTERFLY = "alwaysReturnChatterfly";
-    static final String KEEP_OPEN = "returnKeepOpen";
+    static final String SYSTEM = "system";
+    static final String ENABLED = "systemAutoReturn";
+    static final String EVERY_HIDE = "returnOnEveryHide";
     static final String DELAY = "returnDelay";
     static final int DEFAULT_DELAY = 150;
     static final int MAX_DELAY = 1500;
@@ -18,6 +13,12 @@ final class ReturnSession {
     private String source;
     private String target;
     private long started;
+
+    static boolean everyHide(android.content.SharedPreferences prefs) {
+        // Keep the existing choice when upgrading from the single-keyboard option.
+        if (prefs.contains(EVERY_HIDE)) return prefs.getBoolean(EVERY_HIDE, true);
+        return prefs.getBoolean("alwaysReturnChatterfly", true);
+    }
 
     static boolean supported(String id) {
         return id != null && !id.endsWith("/") && !BridgeConfig.PICKER.equals(id) && BridgeConfig.canRoute(true, id);

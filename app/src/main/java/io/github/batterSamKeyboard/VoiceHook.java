@@ -24,26 +24,9 @@ public final class VoiceHook extends XposedModule {
     @Override public void onPackageReady(PackageReadyParam param) {
         if (!param.isFirstPackage()) return;
         String pkg = param.getPackageName();
+        if (!BridgeConfig.SAMSUNG.equals(pkg)) return;
         preferences = getRemotePreferences(BridgeConfig.FILE);
         try {
-            if (!BridgeConfig.SAMSUNG.equals(pkg)) {
-                installReturn();
-                hook(InputMethodService.class.getDeclaredMethod("onStartInputView",
-                        EditorInfo.class, boolean.class)).intercept(chain -> {
-                    Object result = chain.proceed();
-                    String target = preferences.getString(BridgeConfig.TARGET, "");
-                    String mic = preferences.getString(BridgeConfig.TARGET_MIC, "");
-                    if (SpeechConfig.IME.equals(preferences.getString(SpeechConfig.MODE, SpeechConfig.IME))
-                            && pkg.equals(BridgeConfig.imePackage(target))
-                            && BridgeConfig.canAutoStart(preferences.getBoolean(BridgeConfig.ENABLED, true),
-                            preferences.getBoolean(BridgeConfig.PREVIEW_AUTO_START, false), target, mic)) {
-                        TargetDictation.startWhenReady((InputMethodService) chain.getThisObject(),
-                                mic, (EditorInfo) chain.getArgs().get(0));
-                    }
-                    return result;
-                });
-                return;
-            }
             hook(InputMethodService.class.getDeclaredMethod("onCreate")).intercept(chain -> {
                 Object result = chain.proceed();
                 InputMethodService ime = (InputMethodService) chain.getThisObject();
@@ -105,65 +88,22 @@ public final class VoiceHook extends XposedModule {
         }
     }
 
-    private void installReturn() throws NoSuchMethodException {
-        ReturnHook back = new ReturnHook(preferences);
-        if (android.os.Build.VERSION.SDK_INT >= 34) {
-            hook(InputMethodService.class.getDeclaredMethod("onCreate")).intercept(chain -> {
-                Object result = chain.proceed();
-                InputMethodService ime = (InputMethodService) chain.getThisObject();
-                if (ReturnSession.CHATTERFLY.equals(ime.getPackageName())) back.observeWindow(ime);
-                return result;
-            });
-        }
-        // Some keyboards override the window callbacks without calling super.
-        for (Method method : new Method[]{
-                InputMethodService.class.getDeclaredMethod("onWindowShown"),
-                InputMethodService.class.getDeclaredMethod("showWindow", boolean.class)}) {
-            hook(method).intercept(chain -> {
-                Object result = chain.proceed();
-                InputMethodService ime = (InputMethodService) chain.getThisObject();
-                if (method.getParameterCount() == 0 || ime.isInputViewShown()) back.shown(ime);
-                return result;
-            });
-        }
-        for (String name : new String[]{"onWindowHidden", "hideWindow"}) {
-            hook(InputMethodService.class.getDeclaredMethod(name)).intercept(chain -> {
-                Object result = chain.proceed();
-                back.hidden((InputMethodService) chain.getThisObject());
-                return result;
-            });
-        }
-        hook(InputMethodService.class.getDeclaredMethod("onDestroy")).intercept(chain -> {
-            back.destroyed((InputMethodService) chain.getThisObject());
-            return chain.proceed();
-        });
-        installCommittedBack(back);
-        log("IME return hook ready");
-    }
-
-    // LSPosed exposes this optional framework hook in the target process. On One UI
-    // both the committed back gesture and key event reach it. Keep a public key
-    // callback fallback for runtimes where the internal method cannot be hooked.
-    @android.annotation.SuppressLint("SoonBlockedPrivateApi")
-    private void installCommittedBack(ReturnHook back) throws NoSuchMethodException {
+    @Override public void onSystemServerStarting(SystemServerStartingParam param) {
         try {
-            Method method = InputMethodService.class.getDeclaredMethod("handleBack", boolean.class);
-            hook(method).intercept(chain -> {
-                if (Boolean.TRUE.equals(chain.getArgs().get(0)) && back.back((InputMethodService) chain.getThisObject())) {
-                    return true;
-                }
+            SystemReturn bridge = new SystemReturn(param.getClassLoader(),
+                    getRemotePreferences(BridgeConfig.FILE));
+            hook(bridge.status).intercept(chain -> {
+                Object result = chain.proceed();
+                bridge.statusChanged(chain.getThisObject(), (int) chain.getArgs().get(0));
+                return result;
+            });
+            hook(bridge.switchIme).intercept(chain -> {
+                bridge.requested(chain.getThisObject(), (String) chain.getArgs().get(0));
                 return chain.proceed();
             });
-        } catch (ReflectiveOperationException | RuntimeException unavailable) {
-            log("Using public back-key callback");
-            hook(InputMethodService.class.getMethod("onKeyUp", int.class, android.view.KeyEvent.class))
-                    .intercept(chain -> {
-                        android.view.KeyEvent event = (android.view.KeyEvent) chain.getArgs().get(1);
-                        if (event.getKeyCode() == android.view.KeyEvent.KEYCODE_BACK
-                                && event.isTracking() && !event.isCanceled()
-                                && back.back((InputMethodService) chain.getThisObject())) return true;
-                        return chain.proceed();
-                    });
+            log("System IME return hooks installed");
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+            android.util.Log.w("SamGlass", "System IME return unavailable", e);
         }
     }
 
@@ -195,7 +135,7 @@ public final class VoiceHook extends XposedModule {
     }
 
     private boolean switchForClick(InputMethodService current, View view) {
-        String resource = TargetDictation.resourceName(view);
+        String resource = resourceName(view);
         if (preferences.getBoolean(BridgeConfig.DIAGNOSTICS, false) && resource.startsWith(BridgeConfig.SAMSUNG + ":")) {
             log("Click resource " + resource);
         }
@@ -245,30 +185,24 @@ public final class VoiceHook extends XposedModule {
         }
         for (InputMethodInfo info : manager.getEnabledInputMethodList()) {
             if (target.equals(info.getId()) && !BridgeConfig.SAMSUNG.equals(info.getPackageName())) {
-                boolean autoStart = BridgeConfig.canAutoStart(true,
-                        preferences.getBoolean(BridgeConfig.PREVIEW_AUTO_START, false), target,
-                        preferences.getString(BridgeConfig.TARGET_MIC, ""));
-                if (autoStart) {
-                    TargetDictation.cancel(current);
-                    TargetDictation.arm(current);
-                }
-                boolean returning = ReturnSession.supported(target)
-                        && preferences.getBoolean(ReturnSession.ENABLED, true)
-                        && !ReturnHook.restoreOnHide(preferences, info.getPackageName(), target);
-                if (returning) ReturnHook.send(current, ReturnSession.BEGIN, target);
-                try {
-                    current.switchInputMethod(target);
-                } catch (RuntimeException failure) {
-                    if (returning) ReturnHook.send(current, ReturnSession.DROP, target);
-                    if (autoStart) TargetDictation.cancel(current);
-                    throw failure;
-                }
+                current.switchInputMethod(target);
                 log("Switch requested for " + target);
                 return true;
             }
         }
         log("Selected input method is no longer enabled");
         return false;
+    }
+
+    static String resourceName(View view) {
+        if (view.getId() != View.NO_ID) {
+            try {
+                return view.getResources().getResourceName(view.getId());
+            } catch (android.content.res.Resources.NotFoundException ignored) {
+                // A view can have a programmatically generated ID.
+            }
+        }
+        return "";
     }
 
     private static void log(String message) {

@@ -5,7 +5,7 @@ import static org.junit.Assert.*;
 
 public class ReturnSessionTest {
     private static final String SAMSUNG = BridgeConfig.SAMSUNG + "/.service.HoneyBoardService";
-    private static final String TARGET = ReturnSession.CHATTERFLY + "/.service.AndroidIME";
+    private static final String TARGET = "com.tencent.chatterfly.input/.service.AndroidIME";
     private final ReturnSession session = new ReturnSession();
 
     @Test public void acceptsOtherFixedKeyboardsButNeverSamsungOrPicker() {

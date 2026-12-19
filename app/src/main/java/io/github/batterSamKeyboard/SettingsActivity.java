@@ -44,16 +44,13 @@ public final class SettingsActivity extends AppCompatActivity {
     private TextView status;
     private TextInputLayout selectorField;
     private TextInputEditText selector;
-    private TextInputEditText targetMic;
     private MaterialSwitch enabled;
     private LinearLayout advanced;
     private LinearLayout backSettings;
     private LinearLayout returnOptions, delayOptions;
-    private MaterialSwitch autoReturn, keepOpen, alwaysChatterfly;
+    private MaterialSwitch autoReturn, everyHide;
     private TextView returnHint;
-    private View grantReturn;
     private MaterialSwitch diagnostics;
-    private MaterialSwitch previewAutoStart;
     private TextInputEditText sample;
     private boolean previewActive;
     private String selectedTarget;
@@ -104,7 +101,6 @@ public final class SettingsActivity extends AppCompatActivity {
                 TextInputLayout.END_ICON_CLEAR_TEXT);
         sample = new TextInputEditText(test.getContext());
         sample.setId(View.generateViewId());
-        sample.setOnFocusChangeListener((view, focused) -> updatePreview(focused));
         sample.setImeOptions(sample.getImeOptions() | EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
         sample.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         sample.setMinLines(2);
@@ -114,7 +110,7 @@ public final class SettingsActivity extends AppCompatActivity {
                 () -> getSystemService(InputMethodManager.class).showInputMethodPicker());
 
         LinearLayout trigger = addCard("高级设置");
-        PreferenceRow more = new PreferenceRow(this, "手动匹配与实验功能", R.drawable.ic_settings, R.drawable.ic_down);
+        PreferenceRow more = new PreferenceRow(this, "手动匹配语音按钮", R.drawable.ic_settings, R.drawable.ic_down);
         trigger.addView(more);
         advanced = new LinearLayout(this);
         advanced.setOrientation(LinearLayout.VERTICAL);
@@ -139,24 +135,11 @@ public final class SettingsActivity extends AppCompatActivity {
                 com.google.android.material.R.style.TextAppearance_Material3_BodyMedium);
 
 
-        LinearLayout automation = advanced;
-        previewAutoStart = addSwitch(automation, "仅在本页试写区自动听写（实验）",
-                preferences.getBoolean(BridgeConfig.PREVIEW_AUTO_START, false));
-        TextInputLayout micField = addField(automation, "目标键盘麦克风按钮",
-                "仅固定目标可用。填写完整资源 ID 或无障碍描述，并把目标键盘加入 LSPosed 作用域。"
-                        + "在其他应用中请手动点目标键盘的麦克风。",
-                TextInputLayout.END_ICON_CLEAR_TEXT);
-        targetMic = new TextInputEditText(micField.getContext());
-        targetMic.setSingleLine();
-        targetMic.setText(state == null ? preferences.getString(BridgeConfig.TARGET_MIC, "")
-                : state.getString("targetMic", ""));
-        micField.addView(targetMic);
-        addButton(automation, "保存高级设置", false, this::save);
+        addButton(advanced, "保存高级设置", false, this::save);
 
         if (state != null) {
             enabled.setChecked(state.getBoolean("enabled"));
             diagnostics.setChecked(state.getBoolean("diagnostics"));
-            previewAutoStart.setChecked(state.getBoolean("previewAutoStart"));
         }
         enabled.setOnCheckedChangeListener((button, checked) -> saveRouting(false));
         navigation.setSelectedItemId(pageIds[state == null ? 0 : state.getInt("page", 0)]);
@@ -177,7 +160,6 @@ public final class SettingsActivity extends AppCompatActivity {
         probe();
         previewActive = true;
         if (sample.hasFocus()) {
-            updatePreview(true);
             getSystemService(InputMethodManager.class).restartInput(sample);
         }
         targets.clear();
@@ -186,12 +168,7 @@ public final class SettingsActivity extends AppCompatActivity {
                 targets.add(info);
             }
         }
-        if (selectedTarget.isEmpty()) {
-            selectedTarget = BridgeConfig.PICKER;
-            for (InputMethodInfo info : targets) {
-                if (info.getPackageName().equals(ReturnSession.CHATTERFLY)) selectedTarget = info.getId();
-            }
-        }
+        if (selectedTarget.isEmpty()) selectedTarget = BridgeConfig.PICKER;
         displayTarget();
         refreshStatus();
     }
@@ -201,15 +178,7 @@ public final class SettingsActivity extends AppCompatActivity {
         PreviewRequest.cancel();
         if (wordDialog != null) wordDialog.dismiss();
         previewActive = false;
-        updatePreview(false);
         super.onPause();
-    }
-
-    private void updatePreview(boolean focused) {
-        String option = previewActive && focused ? PreviewEditor.newOption() : null;
-        sample.setPrivateImeOptions(option);
-        DictationProvider.setPreviewEditor(PreviewEditor.key(getPackageName(), sample.getId(),
-                sample.getInputType(), option));
     }
 
     @Override
@@ -219,10 +188,8 @@ public final class SettingsActivity extends AppCompatActivity {
         state.putBoolean("more", advanced.getVisibility() == View.VISIBLE);
         state.putString("target", selectedTarget);
         state.putString("selector", selector.getText().toString());
-        state.putString("targetMic", targetMic.getText().toString());
         state.putBoolean("enabled", enabled.isChecked());
         state.putBoolean("diagnostics", diagnostics.isChecked());
-        state.putBoolean("previewAutoStart", previewAutoStart.isChecked());
         super.onSaveInstanceState(state);
     }
 
@@ -240,8 +207,6 @@ public final class SettingsActivity extends AppCompatActivity {
         pickerSheet = new KeyboardPicker(this, targets, selectedTarget, choice -> {
             if (!selectedTarget.equals(choice)) {
                 selectedTarget = choice;
-                targetMic.setText("");
-                previewAutoStart.setChecked(false);
                 saveRouting(true);
             }
             displayTarget();
@@ -283,24 +248,17 @@ public final class SettingsActivity extends AppCompatActivity {
         dividerLayout.setMargins(dp(4), dp(16), dp(4), dp(6));
         divider.setDividerColor(MaterialColors.getColor(parent, com.google.android.material.R.attr.colorSurfaceContainerHigh));
         backSettings.addView(divider, dividerLayout);
-        autoReturn = addSwitch(backSettings, "自动切回三星键盘", preferences.getBoolean(ReturnSession.ENABLED, true));
+        autoReturn = addSwitch(backSettings, "系统框架自动切回三星", preferences.getBoolean(ReturnSession.ENABLED, false));
+        returnHint = addText(backSettings, "", BODY);
         returnOptions = new LinearLayout(this);
         returnOptions.setOrientation(LinearLayout.VERTICAL);
         backSettings.addView(returnOptions);
-        alwaysChatterfly = addSwitch(returnOptions, "每次收起 Chatterfly 都切回三星",
-                preferences.getBoolean(ReturnSession.ALWAYS_CHATTERFLY, true));
-        alwaysChatterfly.setOnCheckedChangeListener((v, checked) -> {
-            preferences.edit().putBoolean(ReturnSession.ALWAYS_CHATTERFLY, checked).apply();
+        everyHide = addSwitch(returnOptions, "每次收起目标输入法都切回三星",
+                ReturnSession.everyHide(preferences));
+        everyHide.setOnCheckedChangeListener((v, checked) -> {
+            preferences.edit().putBoolean(ReturnSession.EVERY_HIDE, checked).apply();
             displayStatus();
         });
-        keepOpen = addSwitch(returnOptions, "无缝切换", preferences.getBoolean(ReturnSession.KEEP_OPEN, true));
-        keepOpen.setOnCheckedChangeListener((v, checked) -> {
-            preferences.edit().putBoolean(ReturnSession.KEEP_OPEN, checked).apply();
-            displayStatus();
-        });
-        returnHint = addText(returnOptions, "", BODY);
-        addButton(returnOptions, "授权目标输入法", false, () -> ((App) getApplication()).requestTargetScope(selectedTarget));
-        grantReturn = returnOptions.getChildAt(returnOptions.getChildCount() - 1);
         delayOptions = new LinearLayout(this);
         delayOptions.setOrientation(LinearLayout.VERTICAL);
         returnOptions.addView(delayOptions);
@@ -331,7 +289,6 @@ public final class SettingsActivity extends AppCompatActivity {
     }
 
     private void saveRouting(boolean targetChanged) {
-        DictationProvider.cancelPending();
         SharedPreferences.Editor edit = preferences.edit()
                 .putString(BridgeConfig.TARGET, selectedTarget)
                 .putBoolean(BridgeConfig.ENABLED, enabled.isChecked());
@@ -351,20 +308,23 @@ public final class SettingsActivity extends AppCompatActivity {
                 + (preferences.getBoolean("confirm", false) ? "确认后插入" : "识别后自动插入"));
         targetRow.setVisibility(direct ? View.GONE : View.VISIBLE);
         boolean fixedTarget = !direct && ReturnSession.supported(selectedTarget);
-        backSettings.setVisibility(fixedTarget ? View.VISIBLE : View.GONE);
-        returnOptions.setVisibility(autoReturn.isChecked() ? View.VISIBLE : View.GONE);
-        delayOptions.setVisibility(keepOpen.isChecked() ? View.GONE : View.VISIBLE);
-        String targetPackage = BridgeConfig.imePackage(selectedTarget);
-        boolean chatterfly = ReturnSession.CHATTERFLY.equals(targetPackage);
-        alwaysChatterfly.setVisibility(chatterfly ? View.VISIBLE : View.GONE);
-        boolean granted = App.grantedScope.contains(targetPackage);
-        grantReturn.setVisibility(granted ? View.GONE : View.VISIBLE);
-        returnHint.setText(granted
-                ? (keepOpen.isChecked() ? "返回时保持键盘展开，继续在原处打字。"
-                        : "按返回后键盘收起，下次输入使用三星键盘。")
-                : "请在 LSPosed 中授权目标输入法并重启它。");
-        if (chatterfly && alwaysChatterfly.isChecked()) {
-            returnHint.append("手动切到 Chatterfly 后收起键盘也会切回三星。");
+        backSettings.setVisibility(direct ? View.GONE : View.VISIBLE);
+        autoReturn.setEnabled(fixedTarget);
+        returnOptions.setVisibility(fixedTarget && autoReturn.isChecked() ? View.VISIBLE : View.GONE);
+        String scope = App.grantedScope.contains(ReturnSession.SYSTEM)
+                ? "系统框架已授权。首次授权后请重启手机。"
+                : "请在 LSPosed 中勾选系统框架并重启手机，无需勾选目标输入法。";
+        if (!fixedTarget) {
+            returnHint.setText("请选择固定目标输入法后再开启。");
+        } else if (!autoReturn.isChecked()) {
+            returnHint.setText("开启后，收起目标键盘时自动切回三星。" + scope);
+        } else if (!enabled.isChecked()) {
+            returnHint.setText("开启「替换三星语音输入」后生效。" + scope);
+        } else {
+            InputMethodInfo target = findTarget(selectedTarget);
+            CharSequence label = target == null ? "目标输入法" : target.loadLabel(getPackageManager());
+            returnHint.setText(scope + (everyHide.isChecked()
+                    ? "手动切到「" + label + "」后也会回切。" : "仅在三星键盘发起切换后生效。"));
         }
         if (!enabled.isChecked()) {
             status.setText("开启后，长按空格使用下方选定的语音输入方式。");
@@ -390,15 +350,10 @@ public final class SettingsActivity extends AppCompatActivity {
             selectorField.setError("请输入完整的资源名称或无障碍描述。");
             return;
         }
-        DictationProvider.cancelPending();
         if (preferences.edit().putString(BridgeConfig.TARGET, selectedTarget)
                 .putString(BridgeConfig.SELECTOR, match)
-                .putString(BridgeConfig.TARGET_MIC, BridgeConfig.imePackage(selectedTarget).isEmpty()
-                        ? "" : targetMic.getText().toString().trim())
-                .putBoolean(BridgeConfig.PREVIEW_AUTO_START, previewAutoStart.isChecked())
                 .putBoolean(BridgeConfig.ENABLED, enabled.isChecked())
                 .putBoolean(BridgeConfig.DIAGNOSTICS, diagnostics.isChecked()).commit()) {
-            DictationProvider.cancelPending();
             refreshStatus();
             notifyUser(App.connected ? "设置已保存。" : "设置已保存。启用 LSPosed 模块后请重开应用并再次保存。");
         } else {
@@ -431,8 +386,8 @@ public final class SettingsActivity extends AppCompatActivity {
         pendingCollapse = null;
         if (height > 0) {
             visibleIme = Settings.Secure.getString(getContentResolver(), Settings.Secure.DEFAULT_INPUT_METHOD);
-        } else if (lastImeHeight > 0 && preferences.getBoolean(ReturnSession.KEEP_OPEN, true)
-                && preferences.getBoolean(ReturnSession.ENABLED, true)
+        } else if (lastImeHeight > 0
+                && preferences.getBoolean(ReturnSession.ENABLED, false)
                 && preferences.getBoolean(BridgeConfig.ENABLED, false)
                 && ReturnSession.supported(preferences.getString(BridgeConfig.TARGET, ""))) {
             String active = Settings.Secure.getString(getContentResolver(), Settings.Secure.DEFAULT_INPUT_METHOD);

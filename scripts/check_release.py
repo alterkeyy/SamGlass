@@ -11,8 +11,10 @@ def check(apk, dexdump):
         entry = archive.read("META-INF/xposed/java_init.list").decode().strip()
         if entry != "io.github.batterSamKeyboard.VoiceHook":
             raise ValueError("Unexpected module entry: " + entry)
-        if archive.read("META-INF/xposed/scope.list").strip() != b"com.samsung.android.honeyboard":
-            raise ValueError("Missing Samsung Keyboard scope")
+        if archive.read("META-INF/xposed/scope.list").splitlines() != [b"com.samsung.android.honeyboard", b"system"]:
+            raise ValueError("Expected only Samsung Keyboard and system_server")
+        if b"staticScope=true" not in archive.read("META-INF/xposed/module.prop").splitlines():
+            raise ValueError("Missing static scope")
         if b"targetApiVersion=102" not in archive.read("META-INF/xposed/module.prop").splitlines():
             raise ValueError("Wrong LSPosed target API")
         dex = archive.getinfo("classes.dex")
@@ -27,11 +29,12 @@ def check(apk, dexdump):
     if not any(c.get("visibility") == "public" and not c.findall("parameter")
                for c in hook.findall("constructor")):
         raise ValueError("Missing public entry constructor")
-    callback = hook.find("method[@name='onPackageReady'][@visibility='public'][@return='void']")
-    param = "io.github.libxposed.api.XposedModuleInterface$PackageReadyParam"
-    if callback is None or [p.get("type") for p in callback.findall("parameter")] != [param]:
-        raise ValueError("Missing or incompatible onPackageReady callback")
-    print("Verified module entry, constructor and onPackageReady")
+    for name in ("PackageReady", "SystemServerStarting"):
+        callback = hook.find(f"method[@name='on{name}'][@visibility='public'][@return='void']")
+        param = f"io.github.libxposed.api.XposedModuleInterface${name}Param"
+        if callback is None or [p.get("type") for p in callback.findall("parameter")] != [param]:
+            raise ValueError(f"Missing or incompatible on{name} callback")
+    print("Verified static scopes, module entry, constructor and both callbacks")
 
 
 if __name__ == "__main__":

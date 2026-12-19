@@ -74,32 +74,6 @@ public final class App extends Application implements XposedServiceHelper.OnServ
         }
     }
 
-    void requestTargetScope(String target) {
-        if (!ReturnSession.supported(target)) return;
-        String pkg = BridgeConfig.imePackage(target);
-        try {
-            if (service == null) throw new IllegalStateException();
-            service.requestScope(java.util.Collections.singletonList(pkg),
-                    new XposedService.OnScopeEventListener() {
-                        @Override public void onScopeRequestApproved(java.util.List<String> packages) {
-                            handler.post(() -> {
-                                refreshScope();
-                                toast("请重启目标输入法使授权生效");
-                            });
-                        }
-                        @Override public void onScopeRequestFailed(String reason) {
-                            toast("请在 LSPosed 的 SamGlass 作用域中勾选目标输入法");
-                        }
-                    });
-        } catch (RuntimeException unavailable) {
-            toast("请在 LSPosed 的 SamGlass 作用域中勾选目标输入法");
-        }
-    }
-
-    private void toast(String text) {
-        handler.post(() -> android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_LONG).show());
-    }
-
     private void publish() {
         XposedService current = service;
         if (current == null) return;
