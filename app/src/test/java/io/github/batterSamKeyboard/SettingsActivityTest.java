@@ -26,6 +26,14 @@ import static org.junit.Assert.assertTrue;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 34)
 public final class SettingsActivityTest {
+    @Test public void moduleAuthorityMatchesInstalledPackage() {
+        var context = org.robolectric.RuntimeEnvironment.getApplication();
+        assertEquals("io.github.alterkeyy.samglass", context.getPackageName());
+        String authority = context.getPackageName() + ".dictation";
+        assertEquals(authority, DictationProvider.URI.getAuthority());
+        assertNotNull(context.getPackageManager().resolveContentProvider(authority, 0));
+    }
+
     @Test
     public void oneUiScreenLaunchesAndPausePersistsAfterRecreation() {
         try (var controller = Robolectric.buildActivity(SettingsActivity.class).setup()) {

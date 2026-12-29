@@ -11,11 +11,11 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 public final class PreviewEditorTest {
-    private static final String PREVIEW = "io.github.batterSamKeyboard";
+    private static final String PREVIEW = "io.github.alterkeyy.samglass";
     private static final String FOCUS_A =
-            "io.github.batterSamKeyboard.preview:5e652eba-1b14-4b2a-aa76-2b305ab50680";
+            "io.github.alterkeyy.samglass.preview:5e652eba-1b14-4b2a-aa76-2b305ab50680";
     private static final String FOCUS_B =
-            "io.github.batterSamKeyboard.preview:70b1b258-fec4-42d3-a2bf-3026a62cf01f";
+            "io.github.alterkeyy.samglass.preview:70b1b258-fec4-42d3-a2bf-3026a62cf01f";
     private static final String IME = "example.voice/.Ime";
     private static final int TEXT = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE;
 
@@ -29,6 +29,7 @@ public final class PreviewEditorTest {
 
     @Test
     public void rejectsOrdinaryUnknownAndProtectedEditorsBeforeArming() {
+        assertNull(PreviewEditor.key("io.github.batterSamKeyboard", 123, TEXT, FOCUS_A));
         assertNull(PreviewEditor.key("example.notes", 123, TEXT, FOCUS_A));
         assertNull(PreviewEditor.key(PREVIEW, 0, TEXT, FOCUS_A));
         assertNull(PreviewEditor.key(PREVIEW, 123, TEXT, null));

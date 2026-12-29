@@ -130,10 +130,10 @@ jobs:
           line = next((line for line in badging.splitlines() if line.startswith("package: ")), "")
           expected = re.escape(tag[1:])
           if not re.fullmatch(
-              rf"package: name='io\.github\.batterSamKeyboard' versionCode='[1-9][0-9]*' versionName='{expected}'(?: .*)?",
+              rf"package: name='io\.github\.alterkeyy\.samglass' versionCode='[1-9][0-9]*' versionName='{expected}'(?: .*)?",
               line,
           ):
-              raise SystemExit("APK must have io.github.batterSamKeyboard, a positive versionCode and the tag version.")
+              raise SystemExit("APK must have io.github.alterkeyy.samglass, a positive versionCode and the tag version.")
           with open(apk, "rb") as stream, zipfile.ZipFile(stream) as archive:
               names = archive.namelist()
               entries = {"META-INF/xposed/" + item for item in ("module.prop", "java_init.list", "scope.list")}
@@ -283,17 +283,12 @@ jobs:
           cat > "$RUNNER_TEMP/release-notes.md" <<'NOTES'
           ## SamGlass · 星璃
 
-          - 设置界面全面采用 One Design，使用 One UI 8.5 风格的分组列表、开关、滑块和弹窗。
-          - 四项悬浮导航栏居中显示，支持滑动高亮和滚动收缩。打开键盘时底栏自动隐藏。
-          - 首页右上角可刷新连接。键盘预览、词库导入和语音试写保留在各自页面。
-          - Android 12 及以上支持硬件加速的设备可显示底栏背景模糊。
+          - 为符合 LSPosed 模块仓库的命名要求，应用 ID 已迁移至 `io.github.alterkeyy.samglass`。
+          - 继续使用原正式签名，保留 One Design 设置界面和三星键盘、系统框架两个静态作用域。
 
-          本次更新保留原有设置和键盘切换逻辑。需要 LSPosed API 102，作用域为三星键盘和系统框架。
-          系统回切针对 Android 16 One UI 开发，重启后的真机效果尚待验证。云端识别需要自行配置凭证。
+          **旧版不能直接覆盖升级。** 请保留词库原文件并记录设置。若启用词库调整，先在旧版关闭并打开一次三星键盘同步。停用旧模块后，再在 LSPosed 中启用新版并重启设备。重新配置设置、词库和云端密钥，确认正常后再卸载旧版。请勿同时启用两个版本。
 
-          请下载下方签名 APK，并使用 SHA256SUMS.txt 校验文件。
-          安装包名为 io.github.batterSamKeyboard，与旧版 VoiceBridge 分开安装。
-          Debug 版与正式版签名不同，请先备份设置和自定义词库。
+          需要 LSPosed API 102。请下载签名 APK 并使用 SHA256SUMS.txt 校验。
           NOTES
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "SamGlass $TAG" --notes-file "$RUNNER_TEMP/release-notes.md" \

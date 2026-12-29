@@ -9,7 +9,7 @@ import android.net.Uri;
 import android.os.Bundle;
 
 public final class DictationProvider extends ContentProvider {
-    static final Uri URI = Uri.parse("content://io.github.batterSamKeyboard.dictation");
+    static final Uri URI = Uri.parse("content://" + BuildConfig.APPLICATION_ID + ".dictation");
     @Override
     public boolean onCreate() {
         return true;
