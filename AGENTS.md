@@ -12,7 +12,7 @@ SamGlass 是三星键盘的 LSPosed API 102 模块，提供玻璃主题、细胞
 
 本地开发和 CI/CD 统一使用 JDK 21 运行 Gradle，应用源码和字节码目标保持 Java 17。运行 `./gradlew --version` 确认启动器和守护进程均使用 JDK 21。准备 Android SDK Platform 37.1 和 Build Tools 37.0.0。在仓库根目录使用 Gradle Wrapper 执行以下命令。
 
-`onedesign` 分支使用 One UI 8 和 SESL。按 README 配置 GitHub Packages 只读凭证，避免将令牌写入仓库或输出到日志。
+设置界面统一采用 One Design（One UI 8.5 风格），沿用 oneui-design 和 SESL 8 组件。按 README 配置 GitHub Packages 只读凭证，避免将令牌写入仓库或输出到日志。
 
 | 命令 | 用途 |
 | --- | --- |
